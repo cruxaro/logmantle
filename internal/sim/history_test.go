@@ -53,3 +53,29 @@ func TestHistoryBoundsAreInconclusive(t *testing.T) {
 		t.Fatalf("history size bound result = %s", got)
 	}
 }
+
+func TestStreamHistoryRejectsImpossibleResults(t *testing.T) {
+	put := Operation{Kind: "produce", Actor: "a", Producer: "p", Sequence: 1, Payload: "a", Outcome: success,
+		Invoked: 1, Returned: 2, Result: &Receipt{Offset: 1, Payload: "a", Found: true}}
+	retry := put
+	retry.Invoked, retry.Returned = 3, 4
+	retry.Result = &Receipt{Offset: 2, Payload: "a", Found: true}
+	cp := Operation{Kind: "checkpoint", Actor: "a", Group: "g", Offset: 1, Outcome: success,
+		Invoked: 3, Returned: 4, Result: &Receipt{Offset: 1}}
+	for _, h := range [][]Operation{
+		{put, retry},
+		{cp},
+		{put, cp, {Kind: "read-checkpoint", Actor: "a", Group: "g", Invoked: 5, Returned: 6, Outcome: success, Result: &Receipt{Offset: 0}}},
+		{put, {Kind: "produce", Actor: "a", Producer: "p", Sequence: 2, Payload: "b", Invoked: 3, Returned: 4, Outcome: rejected, Semantic: "sequence"}},
+	} {
+		if checkHistory(h) != "illegal" {
+			t.Fatalf("invalid stream history accepted: %+v", h)
+		}
+	}
+	uncertain := put
+	uncertain.Outcome, uncertain.Result = unknown, nil
+	retry.Result = &Receipt{Offset: 1, Payload: "a", Found: true, Duplicate: true}
+	if checkHistory([]Operation{uncertain, retry}) != "ok" {
+		t.Fatal("ambiguous append with a later exact retry was rejected")
+	}
+}

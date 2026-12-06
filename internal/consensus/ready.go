@@ -126,14 +126,13 @@ func (n *Node) apply(e raftpb.Entry, live bool) error {
 	case e.Type != raftpb.EntryNormal:
 		return fmt.Errorf("unsupported committed membership entry at %d", e.Index)
 	case len(e.Data) != 0:
-		command, err := decodeAppend(e.Data)
+		voter, request, result, err := n.stream.applyData(e)
 		if err != nil {
 			return fmt.Errorf("apply index %d: %w", e.Index, err)
 		}
-		n.events = append(n.events, Event{Index: e.Index, Payload: command.payload})
-		op := n.operations[command.request]
-		if command.node == n.options.Identity.NodeID && op != nil && !op.read && op.term == e.Term {
-			op.offset, op.index = uint64(len(n.events)), e.Index
+		op := n.operations[request]
+		if voter == n.options.Identity.NodeID && op != nil && !op.read && op.term == e.Term {
+			op.index, op.result = e.Index, result
 		}
 	}
 	n.applied = e.Index

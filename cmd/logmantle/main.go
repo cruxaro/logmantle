@@ -53,7 +53,7 @@ func command() *cobra.Command {
 			return err
 		},
 	})
-	root.AddCommand(store, simulationCommand(), nodeCommand())
+	root.AddCommand(store, simulationCommand(), nodeCommand(), appendCommandCLI(), fetchCommandCLI(), checkpointCommandCLI())
 	return root
 }
 

@@ -29,3 +29,11 @@ The fault model excludes Byzantine consensus, malicious disk edits with recomput
 | INV-06 | Inspect fails with a corruption diagnostic and the corrupted node cannot reopen. | committed-corruption |
 | INV-08 | Read receipts match a delivered heartbeat response for the request term and a sufficient applied index. | read-leadership-transition, concurrent-history |
 | INV-09 | Scheduler transitions, queued packets, client slots and history limits are enforced. | TestBoundedFailureReport, TestHistoryBoundsAreInconclusive, TestOperationBoundsAndCancellation |
+
+| Additional invariant | Verification |
+| --- | --- |
+| INV-15. Duplicate and rejected mutations and checkpoints do not allocate event offsets. Producer receipts and monotone checkpoints survive replay. | TestBaselineFixtureRecoveryAndCompatibleExtension, TestStreamCapacityAndPagination, TestNetworkStreamOperations and stream-mutations. |
+| INV-16. Client principals are scoped by their authenticated certificate. Client credentials cannot submit peer frames. | TestNetworkClientTrustIsolation and TestNetworkStreamOperations. |
+| INV-17. Mutations reserve bounded storage for Raft bookkeeping and fail explicitly before exceeding the admission ceiling. | TestLogCapacityPreservesBookkeeping and TestStoreBounds. |
+
+The expanded Porcupine model covers producer retries, checkpoint transitions, bounded fetches and optional effects of ambiguous mutations. TestStreamHistoryRejectsImpossibleResults checks counterexamples for the added state transitions.

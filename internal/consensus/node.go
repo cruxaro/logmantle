@@ -75,7 +75,7 @@ type Node struct {
 	view                       *raftStorage
 	options                    Options
 	applied                    uint64
-	events                     []Event
+	stream                     streamState
 	operations                 map[uint64]*operation
 	sequence, now              uint64
 	stopped                    error
@@ -190,7 +190,7 @@ func (n *Node) Status() Status {
 	last, _ := n.disk.LastIndex()
 	return Status{
 		ID: basic.ID, Term: basic.Term, Leader: basic.Lead, IsLeader: basic.RaftState == raft.StateLeader && n.stopped == nil,
-		Last: last, Commit: hard.Commit, Applied: n.applied, Events: uint64(len(n.events)),
+		Last: last, Commit: hard.Commit, Applied: n.applied, Events: uint64(len(n.stream.events)),
 		Pending: len(n.operations), Stopped: n.stopped != nil,
 	}
 }
@@ -198,10 +198,10 @@ func (n *Node) Status() Status {
 // AppliedEvent is diagnostic state for verification. Read is the operation
 // that exposes a linearizable client result.
 func (n *Node) AppliedEvent(offset uint64) (Event, bool) {
-	if offset == 0 || offset > uint64(len(n.events)) {
+	if offset == 0 || offset > uint64(len(n.stream.events)) {
 		return Event{}, false
 	}
-	return n.events[offset-1], true
+	return n.stream.events[offset-1], true
 }
 
 // Stop ends admission and resolves accepted operations with unknown outcomes.

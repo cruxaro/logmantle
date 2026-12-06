@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/orivstelq/logmantle/internal/limits"
+	"github.com/orivstelq/logmantle/internal/wire"
 	"go.etcd.io/raft/v3"
 )
 
@@ -28,6 +29,8 @@ type Ticket struct {
 }
 
 type Result struct {
+	Duplicate            bool
+	Page                 *wire.FetchReply
 	Offset               uint64
 	Payload              string
 	Found                bool
@@ -39,7 +42,9 @@ type operation struct {
 	done           chan Result
 	term, deadline uint64
 	read           bool
-	offset, index  uint64
+	index          uint64
+	readResult     func() Result
+	result         Result
 }
 
 func (n *Node) Append(payload string, deadline uint64) (Ticket, error) {
@@ -77,6 +82,13 @@ func (n *Node) Read(offset, deadline uint64) (Ticket, error) {
 	if offset == 0 {
 		return Ticket{}, fmt.Errorf("%w: read offset starts at one", ErrInvalid)
 	}
+	return n.readBarrier(deadline, func() Result {
+		event, found := n.AppliedEvent(offset)
+		return Result{Offset: offset, Payload: event.Payload, Found: found}
+	})
+}
+
+func (n *Node) readBarrier(deadline uint64, result func() Result) (Ticket, error) {
 	op, err := n.admit(deadline)
 	if err != nil {
 		return Ticket{}, err
@@ -91,7 +103,7 @@ func (n *Node) Read(offset, deadline uint64) (Ticket, error) {
 	if term != op.term {
 		return Ticket{}, ErrReadNotReady
 	}
-	op.read, op.offset = true, offset
+	op.read, op.readResult = true, result
 	var context [16]byte
 	binary.BigEndian.PutUint64(context[:8], op.term)
 	binary.BigEndian.PutUint64(context[8:], n.sequence)
@@ -189,11 +201,12 @@ func (n *Node) resolve() {
 		if op.index == 0 || n.applied < op.index {
 			continue
 		}
-		event, found := n.AppliedEvent(op.offset)
-		op.complete(Result{
-			Offset: op.offset, Payload: event.Payload, Found: found,
-			Index: op.index, Applied: n.applied, Term: op.term,
-		})
+		result := op.result
+		if op.read && op.done != nil {
+			result = op.readResult()
+		}
+		result.Index, result.Applied, result.Term = op.index, n.applied, op.term
+		op.complete(result)
 		delete(n.operations, id)
 	}
 }

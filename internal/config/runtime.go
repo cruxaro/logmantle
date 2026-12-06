@@ -9,14 +9,17 @@ import (
 
 // Runtime configures the process without changing its persisted identity.
 type Runtime struct {
-	DataDir       string   `toml:"data_dir"`
-	PeerListen    string   `toml:"peer_listen"`
-	PeerTLS       TLSFiles `toml:"peer_tls"`
-	Peers         []Peer   `toml:"peers"`
-	TickMS        int      `toml:"tick_ms"`
-	PeerTimeoutMS int      `toml:"peer_timeout_ms"`
-	Queue         int      `toml:"peer_queue"`
-	Connections   int      `toml:"peer_connections"`
+	ClientListen      string    `toml:"client_listen"`
+	ClientTLS         *TLSFiles `toml:"client_tls"`
+	ClientConnections int       `toml:"client_connections"`
+	DataDir           string    `toml:"data_dir"`
+	PeerListen        string    `toml:"peer_listen"`
+	PeerTLS           TLSFiles  `toml:"peer_tls"`
+	Peers             []Peer    `toml:"peers"`
+	TickMS            int       `toml:"tick_ms"`
+	PeerTimeoutMS     int       `toml:"peer_timeout_ms"`
+	Queue             int       `toml:"peer_queue"`
+	Connections       int       `toml:"peer_connections"`
 }
 
 type Peer struct {
@@ -71,6 +74,20 @@ func (c Config) Node() (Runtime, error) {
 	if r.TickMS < 20 || r.TickMS > 1000 || r.PeerTimeoutMS < 50 || r.PeerTimeoutMS > 3000 ||
 		r.Queue < 1 || r.Queue > 64 || r.Connections < 2 || r.Connections > 16 {
 		return Runtime{}, errors.New("runtime timing, queue or connection limit outside supported range")
+	}
+	if r.ClientListen != "" || r.ClientTLS != nil || r.ClientConnections != 0 {
+		if !validAddress(r.ClientListen, true) || r.ClientListen == r.PeerListen || r.ClientTLS == nil {
+			return Runtime{}, errors.New("client service requires a separate listener and TLS paths")
+		}
+		if err := r.ClientTLS.Validate(); err != nil {
+			return Runtime{}, fmt.Errorf("client TLS: %w", err)
+		}
+		if r.ClientConnections == 0 {
+			r.ClientConnections = 8
+		}
+		if r.ClientConnections < 1 || r.ClientConnections > 16 {
+			return Runtime{}, errors.New("client connection limit must be between 1 and 16")
+		}
 	}
 	if len(r.Peers) != 3 {
 		return Runtime{}, errors.New("runtime requires exactly three peers")

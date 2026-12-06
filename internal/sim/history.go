@@ -2,11 +2,9 @@ package sim
 
 import (
 	"errors"
-	"slices"
-	"time"
 
-	"github.com/anishathalye/porcupine"
 	"github.com/orivstelq/logmantle/internal/consensus"
+	"github.com/orivstelq/logmantle/internal/wire"
 )
 
 const (
@@ -24,6 +22,13 @@ const (
 )
 
 type Operation struct {
+	Actor    string   `json:"actor,omitempty"`
+	Producer string   `json:"producer,omitempty"`
+	Group    string   `json:"group,omitempty"`
+	Sequence uint64   `json:"producer_sequence,omitempty"`
+	Count    int      `json:"count,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	Semantic string   `json:"semantic_rejection,omitempty"`
 	ID       int      `json:"id"`
 	Node     uint64   `json:"node"`
 	Kind     string   `json:"kind"`
@@ -38,34 +43,46 @@ type Operation struct {
 }
 
 type Receipt struct {
-	Offset  uint64 `json:"offset"`
-	Payload string `json:"payload,omitempty"`
-	Found   bool   `json:"found"`
-	Index   uint64 `json:"raft_index"`
-	Applied uint64 `json:"applied_index"`
-	Term    uint64 `json:"term"`
+	Duplicate bool             `json:"duplicate,omitempty"`
+	Page      *wire.FetchReply `json:"page,omitempty"`
+	Offset    uint64           `json:"offset"`
+	Payload   string           `json:"payload,omitempty"`
+	Found     bool             `json:"found"`
+	Index     uint64           `json:"raft_index"`
+	Applied   uint64           `json:"applied_index"`
+	Term      uint64           `json:"term"`
 }
 
 func (s *simulation) invoke(node uint64, kind, payload string, offset, deadline uint64) {
+	s.invokeOperation(Operation{Node: node, Kind: kind, Payload: payload, Offset: offset}, deadline)
+}
+
+func (s *simulation) invokeOperation(op Operation, deadline uint64) {
+	node := op.Node
 	if len(s.result.History) == maxHistory {
 		s.fail("INV-09", "history exceeds %d operations", maxHistory)
 		return
 	}
 	s.historyClock++
-	op := Operation{
-		ID: len(s.result.History) + 1, Node: node, Kind: kind, Payload: payload, Offset: offset,
-		Invoked: s.historyClock, Outcome: pending,
-	}
-	s.record(Trace{Kind: "invoke", Node: node, Operation: op.ID, Detail: kind})
+	op.ID, op.Invoked, op.Outcome = len(s.result.History)+1, s.historyClock, pending
+	s.record(Trace{Kind: "invoke", Node: node, Operation: op.ID, Detail: op.Kind})
 	var ticket consensus.Ticket
 	var err error
 	switch {
 	case s.nodes[node] == nil:
 		err = consensus.ErrStopped
-	case kind == "append":
-		ticket, err = s.nodes[node].Append(payload, s.now+deadline)
+	case op.Kind == "append":
+		ticket, err = s.nodes[node].Append(op.Payload, s.now+deadline)
+	case op.Kind == "produce":
+		ticket, err = s.nodes[node].Produce(op.Actor, op.Producer, op.Sequence, []byte(op.Payload), s.now+deadline)
+	case op.Kind == "checkpoint":
+		ticket, err = s.nodes[node].CommitCheckpoint(op.Actor, op.Group, op.Offset, s.now+deadline)
+	case op.Kind == "read-checkpoint":
+		ticket, err = s.nodes[node].ReadCheckpoint(op.Actor, op.Group, s.now+deadline)
+	case op.Kind == "fetch":
+		ticket, err = s.nodes[node].Fetch(op.Offset, op.Count, op.Bytes, s.now+deadline)
 	default:
-		ticket, err = s.nodes[node].Read(offset, s.now+deadline)
+		ticket, err = s.nodes[node].Read(op.Offset, s.now+deadline)
 	}
 	if err != nil {
 		s.historyClock++
@@ -113,6 +130,14 @@ func (s *simulation) poll(disks [4]durableState) {
 			s.historyClock++
 			op.Returned = s.historyClock
 			if result.Err != nil {
+				if kind := semanticError(result.Err); kind != "" && result.Index != 0 {
+					op.Outcome, op.Semantic, op.Error = rejected, kind, result.Err.Error()
+					s.record(Trace{Kind: "semantic-rejection", Node: op.Node, Operation: op.ID, Index: result.Index, Detail: kind})
+					if result.Index > result.Applied || result.Applied > disks[op.Node].report.Commit {
+						s.fail("INV-01", "semantic result preceded application at operation %d", op.ID)
+					}
+					continue
+				}
 				op.Outcome, op.Error = unknown, result.Err.Error()
 				s.record(Trace{Kind: "unknown", Node: op.Node, Operation: op.ID, Detail: op.Error})
 				if !errors.Is(result.Err, consensus.ErrUnknown) {
@@ -122,7 +147,7 @@ func (s *simulation) poll(disks [4]durableState) {
 			}
 			op.Outcome = success
 			op.Result = &Receipt{
-				Offset: result.Offset, Payload: result.Payload, Found: result.Found,
+				Duplicate: result.Duplicate, Page: result.Page, Offset: result.Offset, Payload: result.Payload, Found: result.Found,
 				Index: result.Index, Applied: result.Applied, Term: result.Term,
 			}
 			s.record(Trace{Kind: "success", Node: op.Node, Operation: op.ID, Index: result.Index, Term: result.Term})
@@ -132,86 +157,21 @@ func (s *simulation) poll(disks [4]durableState) {
 	}
 }
 
-type modelInput struct {
-	kind, payload string
-	offset        uint64
-}
-
-type modelOutput struct {
-	offset           uint64
-	payload          string
-	found, ambiguous bool
-}
-
-func checkHistory(history []Operation) string {
-	if len(history) > maxHistory {
-		return "inconclusive"
-	}
-	var terminal int64
-	ambiguous := 0
-	for _, op := range history {
-		terminal = max(terminal, op.Invoked, op.Returned)
-	}
-	operations := make([]porcupine.Operation, 0, len(history))
-	for _, op := range history {
-		input := modelInput{kind: op.Kind, payload: op.Payload, offset: op.Offset}
-		item := porcupine.Operation{ClientId: op.ID, Call: op.Invoked, Input: input, Return: op.Returned}
-		switch op.Outcome {
-		case success:
-			if op.Result == nil {
-				return "illegal"
-			}
-			item.Output = modelOutput{offset: op.Result.Offset, payload: op.Result.Payload, found: op.Result.Found}
-		case unknown, pending:
-			if op.Kind != "append" {
-				continue
-			}
-			ambiguous++
-			if ambiguous > maxAmbiguousAppends {
-				return "inconclusive"
-			}
-			// A timeout ends the client's wait. A later commit can still
-			// linearize the append, so its possible effect remains open.
-			item.Return = terminal + 1
-			item.Output = modelOutput{ambiguous: true}
-		case rejected:
-			continue
-		default:
-			return "illegal"
-		}
-		operations = append(operations, item)
-	}
-	model := porcupine.NondeterministicModel{
-		Init:  func() []any { return []any{[]string{}} },
-		Equal: func(left, right any) bool { return slices.Equal(left.([]string), right.([]string)) },
-		Step: func(state, input, output any) []any {
-			events, in, out := state.([]string), input.(modelInput), output.(modelOutput)
-			switch in.kind {
-			case "append":
-				if out.ambiguous {
-					return []any{events, append(slices.Clone(events), in.payload)}
-				}
-				if out.offset == uint64(len(events)+1) && out.found && out.payload == in.payload {
-					return []any{append(slices.Clone(events), in.payload)}
-				}
-			case "read":
-				if out.offset != in.offset || in.offset == 0 {
-					break
-				}
-				found := in.offset <= uint64(len(events))
-				if found && out.found && events[in.offset-1] == out.payload || !found && !out.found && out.payload == "" {
-					return []any{events}
-				}
-			}
-			return nil
-		},
-	}
-	switch porcupine.CheckOperationsTimeout(model.ToModel(), operations, time.Second) {
-	case porcupine.Ok:
-		return "ok"
-	case porcupine.Illegal:
-		return "illegal"
+func semanticError(err error) string {
+	switch {
+	case errors.Is(err, consensus.ErrSequence):
+		return "sequence"
+	case errors.Is(err, consensus.ErrConflict):
+		return "conflict"
+	case errors.Is(err, consensus.ErrCheckpoint):
+		return "checkpoint"
+	case errors.Is(err, consensus.ErrCapacity):
+		return "capacity"
+	case errors.Is(err, consensus.ErrOffset):
+		return "offset"
+	case errors.Is(err, consensus.ErrPageBytes):
+		return "page-bytes"
 	default:
-		return "inconclusive"
+		return ""
 	}
 }

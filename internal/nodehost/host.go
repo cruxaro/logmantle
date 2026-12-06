@@ -92,10 +92,17 @@ func Start(ctx context.Context, cfg config.Config) (*Host, error) {
 		lock.Close()
 		return nil, err
 	}
+	stream, err := prepareStream(cfg.Identity(), r, transport)
+	if err != nil {
+		transport.Close()
+		lock.Close()
+		return nil, err
+	}
 	n, err := consensus.Open(r.DataDir, consensus.Options{
 		Identity: cfg.Identity(), Transport: transport, RequireExisting: true, Logger: logger(),
 	})
 	if err != nil {
+		stream.close()
 		transport.Close()
 		lock.Close()
 		return nil, err
@@ -107,12 +114,14 @@ func Start(ctx context.Context, cfg config.Config) (*Host, error) {
 	}
 	h.publish(n)
 	transport.Start(ctx)
+	stream.start(h)
 	go func() {
 		defer close(h.done)
 		defer lock.Close()
 		defer transport.Close()
+		defer stream.close()
 		defer cancel()
-		h.failure = h.run(ctx, n, r.Tick())
+		h.failure = h.run(ctx, n, r.Tick(), stream.failures())
 		n.Stop()
 		h.publish(n)
 	}()
@@ -121,7 +130,7 @@ func Start(ctx context.Context, cfg config.Config) (*Host, error) {
 
 func logger() raft.Logger { return &raft.DefaultLogger{Logger: log.New(io.Discard, "", 0)} }
 
-func (h *Host) run(ctx context.Context, n *consensus.Node, interval time.Duration) error {
+func (h *Host) run(ctx context.Context, n *consensus.Node, interval time.Duration, serviceFailure <-chan error) error {
 	start := time.Now()
 	tick := time.NewTicker(interval)
 	defer tick.Stop()
@@ -144,6 +153,8 @@ func (h *Host) run(ctx context.Context, n *consensus.Node, interval time.Duratio
 		case <-ctx.Done():
 			return nil
 		case failure := <-h.transport.Failure():
+			return failure
+		case failure := <-serviceFailure:
 			return failure
 		case <-tick.C:
 			for id := uint64(1); id <= 3; id++ {

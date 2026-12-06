@@ -2,6 +2,7 @@
 package secure
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -11,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/orivstelq/logmantle/internal/config"
 )
@@ -58,7 +60,7 @@ func Load(files config.TLSFiles) (Material, error) {
 	}
 	m.Roots = x509.NewCertPool()
 	m.authorityKeys = map[[32]byte]bool{}
-	for len(ca) != 0 {
+	for ca = bytes.TrimSpace(ca); len(ca) != 0; ca = bytes.TrimSpace(ca) {
 		block, rest := pem.Decode(ca)
 		if block == nil || block.Type != "CERTIFICATE" {
 			return m, errors.New("invalid TLS authority bundle")
@@ -146,4 +148,33 @@ func (m Material) Client(name string) *tls.Config {
 			return nil
 		},
 	}
+}
+
+func StreamServerName(cluster string, id uint64) string {
+	return fmt.Sprintf("node-%d.stream.%s", id, namespace(cluster))
+}
+
+func StreamClientName(cluster, actor string) string {
+	return "client-" + actor + ".stream." + namespace(cluster)
+}
+
+func StreamPrincipal(cert *x509.Certificate, cluster string) (string, bool) {
+	if cert.IsCA || len(cert.DNSNames) != 1 || !hasUsage(cert, x509.ExtKeyUsageClientAuth) {
+		return "", false
+	}
+	name, ok := strings.CutSuffix(cert.DNSNames[0], ".stream."+namespace(cluster))
+	if !ok {
+		return "", false
+	}
+	actor, ok := strings.CutPrefix(name, "client-")
+	return actor, ok
+}
+
+func (m Material) Disjoint(other Material) bool {
+	for k := range m.authorityKeys {
+		if other.authorityKeys[k] {
+			return false
+		}
+	}
+	return true
 }

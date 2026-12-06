@@ -35,6 +35,7 @@ var scenarios = []struct {
 	{"read-leadership-transition", readLeadershipTransition},
 	{"quorum-restoration", quorumRestoration},
 	{"concurrent-history", concurrentHistory},
+	{"stream-mutations", streamMutations},
 }
 
 func Names() []string {

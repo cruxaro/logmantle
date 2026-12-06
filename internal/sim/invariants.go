@@ -83,24 +83,21 @@ func (s *simulation) checkApplication(n *consensus.Node, status consensus.Status
 			status.ID, status.Applied, status.Commit, status.Last, disk.report.Commit, disk.report.LastIndex)
 		return
 	}
-	var offset uint64
-	for _, entry := range disk.entries[:status.Applied] {
-		value, event, err := consensus.EventPayload(entry)
-		if err != nil {
-			s.fail("INV-06", "node %d applied an invalid command at index %d: %v", status.ID, entry.Index, err)
+	events, err := consensus.ProjectEvents(disk.entries[:status.Applied])
+	if err != nil {
+		s.fail("INV-06", "node %d applied an invalid command: %v", status.ID, err)
+		return
+	}
+	for i, expected := range events {
+		offset := uint64(i + 1)
+		got, found := n.AppliedEvent(offset)
+		if !found || got != expected {
+			s.fail("INV-04", "node %d event offset %d differs from committed Raft index %d", status.ID, offset, expected.Index)
 			return
 		}
-		if event {
-			offset++
-			got, found := n.AppliedEvent(offset)
-			if !found || got.Index != entry.Index || got.Payload != value {
-				s.fail("INV-04", "node %d event offset %d differs from committed Raft index %d", status.ID, offset, entry.Index)
-				return
-			}
-		}
 	}
-	if offset != status.Events {
-		s.fail("INV-03", "node %d exposed %d events for %d applied user entries", status.ID, status.Events, offset)
+	if uint64(len(events)) != status.Events {
+		s.fail("INV-03", "node %d exposed %d events for %d applied user entries", status.ID, status.Events, len(events))
 	}
 }
 
@@ -116,21 +113,46 @@ func (s *simulation) checkReceipt(op Operation, disks [4]durableState) {
 		s.fail("INV-01", "stopped node %d returned operation %d successfully", op.Node, op.ID)
 		return
 	}
-	e, found := n.AppliedEvent(r.Offset)
-	if found != r.Found || r.Payload != e.Payload || e.Index > r.Applied {
-		s.fail("INV-03", "operation %d returned a result outside its applied event view", op.ID)
-		return
-	}
-	if op.Kind == "read" {
+	if op.Kind == "read" || op.Kind == "fetch" || op.Kind == "read-checkpoint" {
 		witness := s.reads[op.Node]
-		if r.Offset != op.Offset || witness.term != r.Term || witness.request < op.Request {
+		if witness.term != r.Term || witness.request < op.Request {
 			s.fail("INV-08", "read %d lacks a correlated quorum response in term %d", op.ID, r.Term)
+			return
+		}
+	}
+	switch op.Kind {
+	case "read":
+		e, found := n.AppliedEvent(r.Offset)
+		if r.Offset != op.Offset || found != r.Found || r.Payload != e.Payload || e.Index > r.Applied {
+			s.fail("INV-03", "read %d returned data outside the applied view", op.ID)
 		}
 		return
-	}
-	if !found || e.Index != r.Index || e.Payload != op.Payload {
-		s.fail("INV-01", "append %d did not return its applied record", op.ID)
+	case "fetch":
+		if r.Page == nil || r.Page.HighWater != n.Status().Events {
+			s.fail("INV-03", "fetch %d returned an inconsistent high-water mark", op.ID)
+			return
+		}
+		for _, event := range r.Page.Events {
+			e, found := n.AppliedEvent(event.Offset)
+			if !found || e.Payload != string(event.Payload) || e.Index > r.Applied {
+				s.fail("INV-03", "fetch %d returned data outside the applied view", op.ID)
+				return
+			}
+		}
 		return
+	case "read-checkpoint":
+		return
+	case "checkpoint":
+		if r.Offset != op.Offset {
+			s.fail("INV-15", "checkpoint %d did not return the requested offset", op.ID)
+			return
+		}
+	default:
+		e, found := n.AppliedEvent(r.Offset)
+		if !found || e.Payload != op.Payload || e.Index > r.Index || (!r.Duplicate && e.Index != r.Index) {
+			s.fail("INV-01", "append %d did not return its applied record", op.ID)
+			return
+		}
 	}
 	entry := disk.entries[r.Index-1]
 	replicas := 0

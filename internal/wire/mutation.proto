@@ -1,0 +1,25 @@
+syntax = "proto3";
+package logmantle.engine.v1;
+option go_package = "github.com/orivstelq/logmantle/internal/wire";
+
+// MutationV1 follows the reserved discriminator and version bytes in the log.
+message MutationV1 {
+  uint64 voter = 1;
+  uint64 request = 2;
+  string principal = 3;
+  oneof operation {
+    ProducerAppend append = 4;
+    CheckpointCommit checkpoint = 5;
+  }
+}
+
+message ProducerAppend {
+  string producer = 1;
+  uint64 sequence = 2;
+  bytes payload = 3;
+}
+
+message CheckpointCommit {
+  string group = 1;
+  uint64 offset = 2;
+}

@@ -19,3 +19,14 @@ Run `bin/logmantle node init --file examples/node1.toml` once for a new voter, t
 Go 1.27.4 is the development baseline. See [SPEC.md](SPEC.md) for guarantee boundaries, [PLANS.md](PLANS.md) for milestone gates, [INVARIANTS.md](INVARIANTS.md) for the test mapping and [PROGRESS.md](PROGRESS.md) for verification evidence.
 
 Licensed under Apache-2.0.
+
+## Client operations
+
+Configure a stream listener with `runtime.client_listen` and a separate `runtime.client_tls` authority, certificate and key. Client commands take `--target IP:port --cluster ID --node VOTER --ca FILE --cert FILE --key FILE`. Append reads the binary payload from a file or standard input when given a dash. Fetch outputs protobuf JSON with base64 payloads.
+
+```text
+logmantle append <producer> <sequence> <file|->
+logmantle fetch <offset> --max-records 64 --max-bytes 262144
+logmantle checkpoint commit <group> <offset>
+logmantle checkpoint read <group>
+```

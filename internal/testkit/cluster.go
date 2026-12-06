@@ -138,3 +138,22 @@ func Configs(t testing.TB, cluster string) ([4]config.Config, Authority) {
 	}
 	return out, ca
 }
+
+func StreamConfigs(t testing.TB, cluster string) ([4]config.Config, config.TLSFiles, config.TLSFiles) {
+	t.Helper()
+	cfgs, _ := Configs(t, cluster)
+	ca := NewAuthority(t, "stream-ca")
+	addresses := Addresses(t, 3)
+	now := time.Now()
+	for id := uint64(1); id <= 3; id++ {
+		cfgs[id].Runtime.ClientListen = addresses[id-1]
+		files := ca.Issue(t, x509.Certificate{DNSNames: []string{secure.StreamServerName(cluster, id)},
+			ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour)})
+		cfgs[id].Runtime.ClientTLS = &files
+	}
+	client := func(actor string) config.TLSFiles {
+		return ca.Issue(t, x509.Certificate{DNSNames: []string{secure.StreamClientName(cluster, actor)},
+			ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour)})
+	}
+	return cfgs, client("operator"), client("reader")
+}

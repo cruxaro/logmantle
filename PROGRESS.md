@@ -55,7 +55,7 @@ The review baseline is the M3 implementation commit recorded above, followed by 
 
 Local main, remote main and hosted run 47697981201 were verified at baseline 498f8174769f9ef256b4be596cffaaa9e0143e93 before editing. GitHub verified the repository is private. Context7 MCP was unavailable. The pinned package documentation and module source were used for gRPC and Raft behavior.
 
-### M4. PASS locally
+### M4. PASS
 
 Implemented TLS 1.3 peer authentication, bounded gRPC framing and queues, single-owner node hosting, exclusive directory locks, explicit initialization and conservative mutation capacity admission. Pinned gRPC-Go v1.85.0, protobuf v1.36.12, protoc 36.2, protoc-gen-go v1.36.12 and protoc-gen-go-grpc v1.6.2. Protobuf runtime was upgraded to the version used by the generated bindings. Raft remained at v3.6.0.
 
@@ -66,4 +66,15 @@ With GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_P
 - `go test -count=1 -json ./...` passed 37 top-level tests or seed checks and 244 subtests.
 - `git diff --cached --check` found no issues.
 
-Local networking tests required the loopback capability outside the default workspace sandbox. Hosted verification is tracked separately.
+Local networking tests required the loopback capability outside the default workspace sandbox. Commit 2ba648233745056ed35b09d904a0050b67882694. [Hosted Linux verification passed](https://github.com/orivstelq/logmantle/actions/runs/47699621285).
+
+### M5. PASS locally
+
+Implemented mutually authenticated stream operations, principal-scoped producer and checkpoint namespaces, bounded fetches, legacy command replay and version 1 stream mutations. The fixture was produced with the verified baseline libraries and reopened with the original binary event bytes and offsets. The 18 original scenarios and the stream-mutations scenario passed.
+
+With GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_PROTOC=/tmp/logmantle-batch2-tools/bin/protoc:
+
+- `go test -count=3 -run 'TestNetworkStreamOperations|TestNetworkClientTrustIsolation' ./internal/nodehost` exited 0. The suite tested real gRPC failover, retries, binary fetches, checkpoint recovery, quorum loss and trust separation.
+- `make verify smoke fuzz coverage simulation protocol-check integration` exited 0. All suites and races passed, total statement coverage was 80.3% and the 19 scenarios passed at seed 42. Each fuzz target ran for five seconds. The decoder execution counts were 152,584 record, 71,401 legacy append and 79,402 mutation.
+- `go test -count=1 -json ./...` exited 0 with 44 top-level tests or seed checks and 252 subtests. The fixture test was rerun with `go test -count=1 -run '^TestBaselineFixtureRecoveryAndCompatibleExtension$' ./internal/consensus` and exited 0.
+- `git diff --cached --check` found no issues. Hosted verification is pending.

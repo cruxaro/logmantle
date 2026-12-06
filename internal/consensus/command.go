@@ -50,15 +50,6 @@ func decodeAppend(buf []byte) (appendCommand, error) {
 	return appendCommand{node: node, request: request, payload: string(payload)}, nil
 }
 
-// EventPayload decodes the user event carried by a Raft entry, if any.
-func EventPayload(e raftpb.Entry) (string, bool, error) {
-	if e.Type != raftpb.EntryNormal || len(e.Data) == 0 {
-		return "", false, nil
-	}
-	command, err := decodeAppend(e.Data)
-	return command.payload, err == nil, err
-}
-
 func validateEntry(e raftpb.Entry, clusterID string) error {
 	if e.Index <= 3 {
 		_, err := bootstrapChange(e, clusterID)
@@ -68,6 +59,10 @@ func validateEntry(e raftpb.Entry, clusterID string) error {
 		return fmt.Errorf("unsupported membership entry at index %d", e.Index)
 	}
 	if len(e.Data) > 0 {
+		if e.Data[0] == 0 {
+			_, err := decodeMutation(e.Data)
+			return err
+		}
 		_, err := decodeAppend(e.Data)
 		return err
 	}

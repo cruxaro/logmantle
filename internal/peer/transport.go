@@ -36,17 +36,18 @@ type route struct {
 
 type Transport struct {
 	wire.UnimplementedPeerServer
-	identity config.Config
-	listener net.Listener
-	server   *grpc.Server
-	routes   [4]*route
-	inbox    chan consensus.Packet
-	timeout  time.Duration
-	cancel   context.CancelFunc
-	workers  sync.WaitGroup
-	failure  chan error
-	stopped  atomic.Bool
-	drops    atomic.Uint64
+	authority secure.Material
+	identity  config.Config
+	listener  net.Listener
+	server    *grpc.Server
+	routes    [4]*route
+	inbox     chan consensus.Packet
+	timeout   time.Duration
+	cancel    context.CancelFunc
+	workers   sync.WaitGroup
+	failure   chan error
+	stopped   atomic.Bool
+	drops     atomic.Uint64
 }
 
 func New(identity config.Config, settings config.Runtime) (*Transport, error) {
@@ -68,7 +69,7 @@ func New(identity config.Config, settings config.Runtime) (*Transport, error) {
 		return nil, fmt.Errorf("bind peer listener: %w", err)
 	}
 	t := &Transport{
-		identity: identity, listener: rpcbound.Limit(l, settings.Connections),
+		authority: material, identity: identity, listener: rpcbound.Limit(l, settings.Connections),
 		inbox: make(chan consensus.Packet, settings.Queue), timeout: settings.PeerTimeout(),
 		failure: make(chan error, 1),
 	}
@@ -230,4 +231,8 @@ func (t *Transport) Close() {
 		}
 	}
 	t.workers.Wait()
+}
+
+func (t *Transport) SeparateAuthority(material secure.Material) bool {
+	return t.authority.Disjoint(material)
 }

@@ -1,0 +1,56 @@
+syntax = "proto3";
+package logmantle.stream.v1;
+option go_package = "github.com/orivstelq/logmantle/internal/wire";
+
+service Stream {
+  rpc Append(AppendRequest) returns (AppendReply);
+  rpc Fetch(FetchRequest) returns (FetchReply);
+  rpc CommitCheckpoint(CommitCheckpointRequest) returns (CheckpointReply);
+  rpc ReadCheckpoint(ReadCheckpointRequest) returns (CheckpointReply);
+}
+
+message AppendRequest {
+  string producer = 1;
+  uint64 sequence = 2;
+  bytes payload = 3;
+}
+
+message AppendReply {
+  uint64 offset = 1;
+  bool duplicate = 2;
+}
+
+message FetchRequest {
+  uint64 offset = 1;
+  uint32 max_records = 2;
+  uint32 max_bytes = 3;
+}
+
+message Event {
+  uint64 offset = 1;
+  bytes payload = 2;
+}
+
+message FetchReply {
+  repeated Event events = 1;
+  uint64 high_water = 2;
+  uint64 next_offset = 3;
+}
+
+message CommitCheckpointRequest {
+  string group = 1;
+  uint64 offset = 2;
+}
+
+message ReadCheckpointRequest {
+  string group = 1;
+}
+
+message CheckpointReply {
+  uint64 offset = 1;
+}
+
+message FailureDetail {
+  string classification = 1;
+  uint64 leader_id = 2;
+}
