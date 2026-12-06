@@ -1,7 +1,16 @@
-# Draft release notes for v0.1.0
+# Logmantle v0.1.0
 
-The v0.1.0-rc.1 candidate supports one replicated event partition on a static three-voter Raft group. Peer and client gRPC listeners use separate mutual TLS trust roots. The stream provides quorum-backed append receipts, bounded linearizable fetch, latest-sequence producer retry handling and replicated consumer checkpoints. The executable provides explicit voter initialization, storage inspection, loopback status and Prometheus metrics, deterministic simulation and a verified Compose demonstration.
+Logmantle v0.1.0 is the initial experimental engineering release. It runs one event partition on a static three-voter Raft group. Separate mutual TLS trust roots protect the peer and stream gRPC services.
 
-The persistent format retains the original canonical append records and the versioned stream mutations. Existing voters restart with their original directories and identities. The supported storage is finite. Producers and checkpoints retain bounded state without eviction. See the [scope and limits](../README.md) before selecting a workload.
+- Append acknowledgements follow quorum durability, commitment and application. Fetch and checkpoint reads use a quorum-confirmed ReadIndex and wait for application through its index.
+- Producers can retry the latest successful sequence with its original payload. Replicated checkpoints track consumer progress. Authentication scopes producer and checkpoint identities to a principal. Authenticated clients share access to the single stream.
+- The executable provides explicit voter initialization, storage inspection, loopback status and Prometheus metrics, and deterministic fault simulation. The Compose demonstration exercises authenticated replication, leader failover and quorum restoration.
+- The persistent format retains the original canonical append records and versioned stream mutations. Restart existing voters with their original directories and identities.
 
-The private verification workflow builds and verifies the Linux amd64 candidate. The native Darwin arm64 archive is built and verified with the same pinned Go toolchain and normalized archive format. Verification checks SHA-256, archive members, extracted executable version, configuration validation and a smoke simulation. See [progress](../PROGRESS.md) for exact checksums and CI evidence. Source builds continue to report v0.1.0-dev. Publication requires separate owner authorization.
+## Limits
+
+Each voter is limited to 32 MiB of live log storage, 32,768 Raft entries and 512 segments. Log framing, retries, rejected commands, checkpoints and Raft bookkeeping consume capacity. There is no retention, compaction, snapshotting or dynamic membership. The service stops or rejects new mutations when it cannot safely proceed. A lost mutation response can leave its outcome unknown. [Full limits and supported operations](https://github.com/orivstelq/logmantle/blob/v0.1.0/README.md)
+
+## Downloads
+
+Native verification covers Darwin arm64 and Linux amd64. Each archive contains the v0.1.0 executable, an identity-only TOML configuration, usage instructions and the Apache-2.0 license. Verify the matching SHA-256 sidecar before extraction. Source and Compose builds at the release tag also report v0.1.0. [Operator guide](https://github.com/orivstelq/logmantle/blob/v0.1.0/docs/OPERATIONS.md) · [Compose demonstration](https://github.com/orivstelq/logmantle/blob/v0.1.0/docs/COMPOSE.md)

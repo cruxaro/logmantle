@@ -2,7 +2,7 @@
 
 ## v0.1.0
 
-Candidate scope for the initial release.
+Initial experimental engineering release.
 
 - Static three-voter Raft replication with synchronous segmented log publication and recovery.
 - Authenticated peer and stream gRPC services, ordered append and fetch, producer retries and consumer checkpoints.

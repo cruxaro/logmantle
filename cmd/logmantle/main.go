@@ -12,8 +12,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Development builds retain this label until a release is cut.
-var version = "v0.1.0-dev"
+// Source builds use this release version by default.
+var version = "v0.1.0"
 
 func command() *cobra.Command {
 	root := &cobra.Command{Use: "logmantle", Short: "Logmantle streaming engine", SilenceUsage: true, SilenceErrors: true}

@@ -63,13 +63,15 @@ demo-verify:
 BENCH_STORAGE ?= native temporary directory
 DIST ?= dist
 TARGET ?= $(shell go env GOOS)/$(shell go env GOARCH)
-.PHONY: benchmark release-candidate release-verify release-audit
+.PHONY: benchmark release-build release-candidate release-verify release-audit
 
 benchmark:
 	go build -o bin/logmantle ./cmd/logmantle
 	go run ./tools/benchmark -binary bin/logmantle -storage "$(BENCH_STORAGE)"
 
-release-candidate:
+release-candidate: release-build
+
+release-build:
 	go run ./tools/release -out "$(DIST)" -target "$(TARGET)" build
 
 release-verify:

@@ -4,6 +4,8 @@ The measured target is the extracted Darwin arm64 v0.1.0-rc.1 executable. Measur
 
 ## Reproduce
 
+Run these commands from the verified candidate revision `e6f6083c0a58ef570acaaf25ce014ece44497407`. The measurements apply to v0.1.0-rc.1.
+
 ```sh
 make release-candidate TARGET=darwin/arm64
 candidate_dir=$(mktemp -d)

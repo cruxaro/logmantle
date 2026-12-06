@@ -18,8 +18,10 @@ Send SIGTERM or SIGINT and allow the process to stop. A four-second outer deadli
 
 The [Compose guide](COMPOSE.md) covers the disposable demonstration. Keep demonstration certificates and data separate from operational material.
 
-## Prepare artifacts for publication review
+## Verify release artifacts
 
-The private [verification workflow](../.github/workflows/verify.yml) can run against the selected branch or commit. Require passing native Linux, Compose and candidate jobs. Download the Linux amd64 archive and its SHA-256 sidecar from the candidate job. On native Darwin arm64, run `make release-audit release-candidate release-verify TARGET=darwin/arm64` from the same source revision. Use a separate output directory when independently rebuilding an archive for byte comparison.
+Use the release tag for the source checkout. The source build, archives and Compose image at v0.1.0 report the same version. Verify each downloaded archive against its SHA-256 sidecar before extracting it. Run the version, configuration validation and healthy simulation checks in the archive's usage guide.
 
-Check both archives against the verification record and review the [draft release notes](RELEASE-NOTES.md). The candidate workflow retains artifacts in private CI. After publication authorization, confirm the owner-approved version and commit, then repeat artifact verification for that exact source and version before transferring the verified archives, checksum sidecars and final notes to the approved release.
+The [verification workflow](../.github/workflows/verify.yml) runs native Linux tests, the Compose demonstration and the Linux amd64 archive verification. From the same source revision, run `make release-audit release-build release-verify TARGET=darwin/arm64` on native Darwin arm64. Set `TARGET=linux/amd64` on native Linux amd64. Set `DIST` to a separate directory when rebuilding an archive for byte comparison.
+
+See the [release notes](RELEASE-NOTES.md) for the experimental scope and supported archive targets.

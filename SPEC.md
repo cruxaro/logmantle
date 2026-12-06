@@ -1,6 +1,6 @@
 # Logmantle v0.1.0 specification
 
-Logmantle targets a static three-node Raft group for one event partition. The development CLI reports v0.1.0-dev. Cluster identifiers contain 1 to 64 lowercase ASCII letters, digits or hyphens. Each node has a stable ID in the set {1, 2, 3}. A storage directory belongs to exactly one node and cluster.
+Logmantle targets a static three-node Raft group for one event partition. The v0.1.0 source, archive and image builds report v0.1.0 at the release revision. Cluster identifiers contain 1 to 64 lowercase ASCII letters, digits or hyphens. Each node has a stable ID in the set {1, 2, 3}. A storage directory belongs to exactly one node and cluster.
 
 M0 provides the Cobra CLI, strict TOML validation, platform and resource baselines, and package ownership. The storage package owns durability, the consensus package owns RawNode and application state, and the simulator owns node scheduling and deterministic faults. The host drives time with discrete ticks. An outbound Raft message is released through the host's delivery interface only after the persistence prerequisites are met.
 

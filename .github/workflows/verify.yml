@@ -23,7 +23,7 @@ jobs:
           go-version-file: go.mod
       - run: docker version && docker compose version
       - run: make demo-verify DEMO_STATE=.logmantle-demo-ci
-  candidate:
+  release-archive:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -33,10 +33,10 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: make release-audit release-candidate release-verify
+      - run: make release-audit release-build release-verify
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: logmantle-v0.1.0-rc.1-linux-amd64
-          path: dist/logmantle-v0.1.0-rc.1-linux-amd64.tar.gz*
+          name: logmantle-v0.1.0-linux-amd64
+          path: dist/logmantle-v0.1.0-linux-amd64.tar.gz*
           if-no-files-found: error
           retention-days: 14

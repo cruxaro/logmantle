@@ -1,6 +1,6 @@
 # Logmantle
 
-Logmantle is a Go engine for one replicated event partition. Three fixed Raft voters synchronously publish a segmented log and apply committed commands in order. Separate authenticated gRPC services carry peer traffic and client operations.
+Logmantle v0.1.0 is an experimental Go engine for one replicated event partition. Three fixed Raft voters synchronously publish a segmented log and apply committed commands in order. Separate authenticated gRPC services carry peer traffic and client operations.
 
 ## Supported operations
 
@@ -8,9 +8,13 @@ Append binary events with a producer identity and sequence, fetch committed page
 
 ## Requirements
 
-Use Go 1.27.4 for source and candidate builds. Native verification covers Darwin arm64 and Linux amd64. The Compose demonstration requires a local Linux Docker engine and Docker Compose. The hosted Compose verification covers Linux amd64.
+Use Go 1.27.4 for source and release builds. An ordinary source build at the v0.1.0 tag reports v0.1.0, matching the archives and Compose image. Native verification covers Darwin arm64 and Linux amd64. The Compose demonstration requires a local Linux Docker engine and Docker Compose. The hosted Compose verification covers Linux amd64.
 
 ## Quick start
+
+Download the archive and SHA-256 sidecar for your platform, verify them with `shasum -a 256 -c <archive>.sha256`, and extract the archive. Run `./logmantle version` and `./logmantle config validate --file logmantle.toml` from the extracted directory. [Release downloads](https://github.com/orivstelq/logmantle/releases/tag/v0.1.0)
+
+To build and try the simulator from source, run these commands.
 
 ```sh
 make smoke
@@ -50,10 +54,10 @@ Append success requires quorum durability, commitment and local application. Fet
 
 ```sh
 make verify smoke FUZZ_TIME=30s fuzz coverage simulation protocol-check integration security
-make release-audit release-candidate release-verify
+make release-audit release-build release-verify
 ```
 
-The candidate build uses pinned Go, trimmed paths and normalized archive metadata. [Benchmark results](docs/BENCHMARKS.md) · [Verification evidence](PROGRESS.md) · [Draft release notes](docs/RELEASE-NOTES.md)
+Release archives use pinned Go, trimmed paths and normalized archive metadata. The benchmark results measure the release candidate. [Candidate benchmarks](docs/BENCHMARKS.md) · [Verification evidence](PROGRESS.md) · [Release notes](docs/RELEASE-NOTES.md)
 
 ## Limitations
 

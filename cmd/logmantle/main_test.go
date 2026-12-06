@@ -17,7 +17,7 @@ func TestCommand(t *testing.T) {
 		want string
 		fail bool
 	}{
-		{"version", []string{"version"}, "logmantle v0.1.0-dev\n", false},
+		{"version", []string{"version"}, "logmantle v0.1.0\n", false},
 		{"validate", []string{"config", "validate", "--file", "../../logmantle.toml"}, "configuration valid\n", false},
 		{"missing", []string{"config", "validate", "--file", filepath.Join(t.TempDir(), "missing")}, "", true},
 		{"unexpected argument", []string{"version", "extra"}, "", true},

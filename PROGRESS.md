@@ -141,3 +141,16 @@ The M8 implementation commit `d48852ab1f472cab3a7e54cb2f6eb0826ba737f7` passed a
 - The [candidate job](https://github.com/orivstelq/logmantle/actions/runs/47706559005/job/146262318927) ran `make release-audit release-candidate release-verify` and exited 0. Its Git audit found zero candidates across 234 reachable or staged blobs. The Linux archive passed native extracted version, configuration and simulation checks. `gh run download 47706559005 --repo orivstelq/logmantle --name logmantle-v0.1.0-rc.1-linux-amd64` downloaded the private archive and checksum. `cmp` matched both files against the independent Darwin-hosted build, and `make release-verify TARGET=linux/amd64` confirmed the downloaded archive. Both local checksum sidecars passed `shasum -a 256 -c`.
 
 The verified archive targets are Darwin arm64 and Linux amd64. Docker execution passed on hosted Linux amd64. The local Docker Desktop storage failure prevented Linux arm64 container validation. There is no verified Linux arm64 archive. The candidate is ready for independent release review.
+
+## v0.1.0 release verification
+
+The release starts from the independently verified v0.1.0-rc.1 checkpoint at `e6f6083c0a58ef570acaaf25ce014ece44497407`. Version promotion changes the executable label, packaging, CI artifact paths and release documentation. The candidate archive checksums still match the M8 evidence. Candidate benchmark measurements retain their original version.
+
+- `make verify smoke FUZZ_TIME=30s fuzz coverage simulation protocol-check integration security release-audit` passed on Darwin arm64 with Go 1.27.4. Coverage was 63.4%. The record, legacy append, stream mutation and peer framing fuzz targets executed 898,230, 432,635, 447,498 and 404,290 cases respectively. All 19 simulation scenarios passed at seed 42.
+- `go test -count=1 -json ./...` passed 49 top-level tests or seed checks and 255 subtests across eight test packages. `go test -race -count=1 ./...` passed.
+- `make release-build release-verify` for `TARGET=darwin/arm64` and `TARGET=linux/amd64` produced the following archives. Rebuilding in a separate output directory produced identical archives and checksum sidecars. Both archives contained only the executable, license, usage guide and identity-only configuration. The extracted Darwin executable reported v0.1.0 and passed configuration and simulation checks. The Linux archive passed local architecture and packaging checks. Its native execution is part of the hosted archive job.
+
+| Archive | Bytes | SHA-256 |
+| --- | ---: | --- |
+| logmantle-v0.1.0-darwin-arm64.tar.gz | 6,436,767 | `2443bff5f8bacbf5c9c1f2be346e1f246c2364f6cef54353ffb549073b26eeaf` |
+| logmantle-v0.1.0-linux-amd64.tar.gz | 6,824,046 | `2588e426cc4b39bb9b4c635d4667ae4bb86ec10b29ffd07fff5c7e7e1def8f9a` |

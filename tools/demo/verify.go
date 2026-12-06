@@ -337,10 +337,10 @@ func (p *project) verifyImage(ctx context.Context) error {
 	}
 	fmt.Println("Verified image", image)
 	version, err := command(ctx, 8*time.Second, nil, nil, "run", "--rm", "--network", "none", p.image(), "version")
-	if err != nil || version != "logmantle v0.1.0-rc.1" {
-		return fmt.Errorf("unexpected candidate image version %q: %v", version, err)
+	if err != nil || version != "logmantle v0.1.0" {
+		return fmt.Errorf("unexpected release image version %q: %v", version, err)
 	}
-	fmt.Println("Verified candidate executable version", version)
+	fmt.Println("Verified release executable version", version)
 	if _, err := command(ctx, 8*time.Second, nil, nil, "run", "--rm", "--network", "none", "--read-only",
 		"--entrypoint", "/bin/sh", p.image(), "-ec", `test "$(id -u)" = 10001`); err != nil {
 		return err
@@ -354,7 +354,7 @@ test -z "$files"
 material=$(find / -xdev -type f -exec grep -l -E '^-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----' {} ';')
 test -z "$material"
 `); err != nil {
-		return fmt.Errorf("candidate image credential audit: %w", err)
+		return fmt.Errorf("release image credential audit: %w", err)
 	}
 	// Read the valid configuration from a volume while the image provides
 	// no voter state at its configured data-directory path.

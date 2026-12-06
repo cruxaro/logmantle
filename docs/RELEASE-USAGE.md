@@ -1,6 +1,6 @@
-# Logmantle v0.1.0-rc.1
+# Logmantle v0.1.0
 
-This archive contains the candidate executable, an identity-only TOML example, the Apache-2.0 license and these instructions. The candidate can be reviewed on its named operating system and architecture. Source-built executables report v0.1.0-dev by default.
+This archive contains the v0.1.0 executable for the named operating system and architecture, an identity-only TOML example, the Apache-2.0 license and these instructions. Verify the archive with its SHA-256 sidecar before extraction. Source builds from the v0.1.0 tag report the same version.
 
 ```sh
 ./logmantle version

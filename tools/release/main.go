@@ -1,4 +1,4 @@
-// Command release builds and checks private, deterministic candidate archives.
+// Command release builds and checks deterministic release archives.
 package main
 
 import (
@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	version    = "v0.1.0-rc.1"
+	version    = "v0.1.0"
 	toolchain  = "go1.27.4"
 	maxArchive = 40 << 20
 	maxBinary  = 32 << 20
@@ -36,7 +36,7 @@ func parseTarget(value string) (target, error) {
 	case "linux/amd64":
 		return target{"linux", "amd64"}, nil
 	default:
-		return target{}, fmt.Errorf("candidate does not include target %q", value)
+		return target{}, fmt.Errorf("release does not include target %q", value)
 	}
 }
 
@@ -93,7 +93,7 @@ func build(ctx context.Context, out string, t target) error {
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("build %s: %w: %s", t.name(), err, output)
 	}
-	tmp, err := os.CreateTemp(out, ".candidate-")
+	tmp, err := os.CreateTemp(out, ".release-")
 	if err != nil {
 		return err
 	}
@@ -246,7 +246,7 @@ func verifyBinary(data []byte, t target) error {
 		}
 	}
 	if (t.arch == "amd64" && settings["GOAMD64"] != "v1") || (t.arch == "arm64" && settings["GOARM64"] != "v8.0") {
-		return errors.New("executable architecture baseline does not match the candidate")
+		return errors.New("executable architecture baseline does not match the release target")
 	}
 	workspace, err := os.Getwd()
 	if err != nil {
