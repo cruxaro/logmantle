@@ -17,3 +17,9 @@ Pass `--target`, `--cluster`, `--node`, `--ca`, `--cert` and `--key` to the clie
 Send SIGTERM or SIGINT and allow the process to stop. A four-second outer deadline bounds shutdown. An admitted mutation without a receipt may have committed. Restart with the original configuration identity and directory. Use `logmantle storage inspect <directory>` on stopped storage. A missing or corrupt referenced record requires investigation. The executable does not repair corruption or bootstrap replacement voters.
 
 The [Compose guide](COMPOSE.md) covers the disposable demonstration. Keep demonstration certificates and data separate from operational material.
+
+## Prepare artifacts for publication review
+
+The private [verification workflow](../.github/workflows/verify.yml) can run against the selected branch or commit. Require passing native Linux, Compose and candidate jobs. Download the Linux amd64 archive and its SHA-256 sidecar from the candidate job. On native Darwin arm64, run `make release-audit release-candidate release-verify TARGET=darwin/arm64` from the same source revision. Use a separate output directory when independently rebuilding an archive for byte comparison.
+
+Check both archives against the verification record and review the [draft release notes](RELEASE-NOTES.md). The candidate workflow retains artifacts in private CI. After publication authorization, confirm the owner-approved version and commit, then repeat artifact verification for that exact source and version before transferring the verified archives, checksum sidecars and final notes to the approved release.
