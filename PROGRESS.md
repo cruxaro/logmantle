@@ -79,7 +79,7 @@ With GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_P
 - `go test -count=1 -json ./...` exited 0 with 44 top-level tests or seed checks and 252 subtests. The fixture test was rerun with `go test -count=1 -run '^TestBaselineFixtureRecoveryAndCompatibleExtension$' ./internal/consensus` and exited 0.
 - `git diff --cached --check` found no issues. Commit 35d26a6e66f368f8eb605be782dc788f0f686430. [Hosted Linux verification passed](https://github.com/orivstelq/logmantle/actions/runs/47700640413).
 
-### M6. PASS locally
+### M6. PASS
 
 Added the operator status command, loopback health, quorum readiness and Prometheus endpoints, structured logs, bounded shutdown and complete three-node configuration examples. Metrics use atomic status snapshots and record real filesystem Sync durations. The final runtime still reports v0.1.0-dev. The Prometheus Go client is pinned at v1.25.0.
 
@@ -92,4 +92,12 @@ With GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_P
 - The first full race run failed because a test inspected follower health before the third process had opened its listener. The test now waits for all three listeners. `go test -race -count=3 -run '^TestProcessStreamLifecycleAndMetrics$' ./cmd/logmantle` and the repeated full race suite exited 0.
 - `go test -count=10 -run 'Test(RegressionScenarios|GeneratedSeeds|NormalizedReplay)$' ./internal/sim` exited 0. Each repetition covered 76 fixed-seed cases, 64 generated-seed cases and 19 replay pairs. Porcupine rejected the six original and four added illegal histories. Bound tests treated inconclusive results as failures of verification.
 - Govulncheck v1.10.0 initially identified two module-level x/net advisories that were unreachable from the executable. The dependency was updated to v0.62.0, the fixed version for GO-2026-6860 and GO-2026-6866. The related x/sys and x/text dependencies advanced to v0.49.0 and v0.43.0. `make security` exited 0 and reported no vulnerabilities in the final scan.
-- `git diff --cached --check` found no issues. Hosted verification is pending.
+- `git diff --cached --check` found no issues. Commit 947d2cfd7fb0fafd3a3aa5935a88eb00369e1f2c. [Hosted Linux verification passed](https://github.com/orivstelq/logmantle/actions/runs/47701886049).
+
+### Batch 2 independent review checkpoint
+
+M4 through M6 passed locally on Darwin arm64 using Go 1.27.4 and in hosted Linux amd64 verification. GitHub verified the private remote and its main default branch. The M6 implementation commit is the review baseline, followed by this evidence-only checkpoint.
+
+Two independent executions of `bin/logmantle sim --scenario all --seed 42 --json` exited 0 and produced identical reports for 19 scenarios. The JSON SHA-256 was `741f17e6a4d106852751726082f582141d73d35f9d61757b589ea7df178c2367`. The tracked-file check found no credential-pattern matches or generated executables. The two tracked storage data files are the intentional M3 compatibility fixture.
+
+The repository is ready for independent review before M7. M7 and M8 remain deferred.
