@@ -25,6 +25,7 @@ FUZZ_TIME ?= 5s
 
 fuzz:
 	go test ./internal/storage -run '^$$' -fuzz '^FuzzDecodeRecord$$' -fuzztime $(FUZZ_TIME) -parallel 2
+	go test ./internal/consensus -run '^$$' -fuzz '^FuzzDecodeAppend$$' -fuzztime $(FUZZ_TIME) -parallel 2
 
 coverage:
 	go test -coverpkg=./... -coverprofile=coverage.out ./...

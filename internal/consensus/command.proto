@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package logmantle.consensus;
+
+option go_package = "github.com/orivstelq/logmantle/internal/consensus";
+
+// Append is the version 1 Raft normal-entry payload. The Raft entry supplies
+// the leadership term. The node and request IDs correlate a local response.
+message Append {
+  uint64 node_id = 1;
+  uint64 request_id = 2;
+  bytes payload = 3;
+}

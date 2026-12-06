@@ -1,6 +1,6 @@
 # Logmantle
 
-Logmantle is a Go project for a replicated event log. The development CLI reports its version, validates TOML configuration and inspects stopped-node storage. The log implementation persists Raft entries and HardState, rotates segments and validates recovery boundaries.
+Logmantle is a Go project for a replicated event log. The development CLI reports its version, validates TOML configuration and inspects stopped-node storage. The engine integrates a durable segmented Raft log with static three-node consensus, restart replay, ordered internal appends and ReadIndex-backed reads. Consensus runs through an internal host interface.
 
 ```sh
 make smoke
