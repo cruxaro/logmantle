@@ -8,7 +8,7 @@ M0 provides the Cobra CLI, strict TOML validation, platform and resource baselin
 
 The segmented Raft log is authoritative. Raft entry types, terms, indexes and protobuf payloads survive restart. Failed storage operations stop the affected node. A successful append follows quorum durability, commit and ordered application. User event offsets start at one and are independent of Raft entry indexes. Linearizable reads require ReadIndex and application through the resulting barrier.
 
-The public API includes bounded producer deduplication and replicated consumer checkpoints. Peer transport uses gRPC with mutual TLS. The executable exposes Prometheus metrics. The Docker Compose demonstration remains an M7 deliverable. Snapshots, compaction, retention, dynamic membership, multiple partitions, Kafka compatibility, exactly-once claims, distributed transactions, automatic corruption repair, Kubernetes, hosted infrastructure and dashboards are outside v0.1.0 scope.
+The public API includes bounded producer deduplication and replicated consumer checkpoints. Peer transport uses gRPC with mutual TLS. The executable exposes Prometheus metrics. The Docker Compose demonstration exercises the existing runtime on one machine. Snapshots, compaction, retention, dynamic membership, multiple partitions, Kafka compatibility, exactly-once claims, distributed transactions, automatic corruption repair, Kubernetes, hosted infrastructure and dashboards are outside v0.1.0 scope.
 
 ## Storage format policy
 
@@ -88,3 +88,7 @@ The operator listener accepts only an explicit loopback IP address. Its default 
 Operator connections are limited to eight, concurrent readiness probes to two and Prometheus scrapes to two. The HTTP server specifies header size, header read, full read, write and idle limits. Status and metrics read atomic owner snapshots and bounded transport counters. The metrics registry has fixed operation and outcome labels. It reports Raft term, leader, commit and application, high-water mark, pending operations, mutation admission, RPC latency and outcomes, delivery failures and queue depth, actual file and directory sync latency, storage utilization and fatal failures.
 
 SIGINT and SIGTERM stop the owner. Admission closes, outstanding operations receive unknown outcomes where applicable, and the host stops peer workers and releases the data-directory lock after cleanup. Client RPCs and operator HTTP have one-second shutdown windows. The executable has a four-second outer shutdown deadline. A blocked kernel operation may force process exit and leave an ambiguous mutation outcome. Startup and fatal failures produce nonzero status. Logs report stable lifecycle and leadership events with bounded fields and rate-limited delivery state changes.
+
+## Compose demonstration
+
+The Compose project uses three static-IP voters on a dedicated bridge, with one independent data volume and one read-only runtime credential volume per voter. Applications use the published loopback stream ports. Operator listeners remain inside the container loopback boundary. Runtime containers run as UID and GID 10001 with capabilities dropped. The one-off volume provisioning step is separate from Logmantle initialization and normal startup. See docs/COMPOSE.md for commands and certificate lifetime.

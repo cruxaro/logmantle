@@ -1,0 +1,63 @@
+x-volume-labels: &volume-labels
+  io.logmantle.demo: ${DEMO_PROJECT:?use the demonstration command}
+
+x-node: &node
+  image: ${DEMO_PROJECT:?use the demonstration command}:local
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 256m
+  cpus: 1.0
+  pids_limit: 64
+  stop_grace_period: 6s
+  command: [node, run, --file, /run/logmantle/node.toml]
+  healthcheck:
+    test: [CMD, wget, -q, -T, "1", -O, /dev/null, "http://127.0.0.1:7900/healthz"]
+    interval: 1s
+    timeout: 2s
+    retries: 12
+  labels: *volume-labels
+
+services:
+  node1:
+    <<: *node
+    ports: ["127.0.0.1:${DEMO_PORT1}:7850"]
+    networks:
+      cluster: {ipv4_address: "${DEMO_IP1}"}
+    volumes:
+      - data1:/var/lib/logmantle
+      - tls1:/run/logmantle:ro
+  node2:
+    <<: *node
+    ports: ["127.0.0.1:${DEMO_PORT2}:7850"]
+    networks:
+      cluster: {ipv4_address: "${DEMO_IP2}"}
+    volumes:
+      - data2:/var/lib/logmantle
+      - tls2:/run/logmantle:ro
+  node3:
+    <<: *node
+    ports: ["127.0.0.1:${DEMO_PORT3}:7850"]
+    networks:
+      cluster: {ipv4_address: "${DEMO_IP3}"}
+    volumes:
+      - data3:/var/lib/logmantle
+      - tls3:/run/logmantle:ro
+
+networks:
+  cluster:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${DEMO_SUBNET}
+    labels: *volume-labels
+
+volumes:
+  data1: {labels: *volume-labels}
+  data2: {labels: *volume-labels}
+  data3: {labels: *volume-labels}
+  tls1: {labels: *volume-labels}
+  tls2: {labels: *volume-labels}
+  tls3: {labels: *volume-labels}

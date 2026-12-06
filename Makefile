@@ -53,3 +53,8 @@ integration:
 .PHONY: security
 security:
 	sh scripts/security.sh
+
+DEMO_STATE ?= .logmantle-demo-verify
+.PHONY: demo-verify
+demo-verify:
+	go run ./tools/demo -state "$(DEMO_STATE)" verify

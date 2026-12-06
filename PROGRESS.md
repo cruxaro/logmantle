@@ -101,3 +101,15 @@ M4 through M6 passed locally on Darwin arm64 using Go 1.27.4 and in hosted Linux
 Two independent executions of `bin/logmantle sim --scenario all --seed 42 --json` exited 0 and produced identical reports for 19 scenarios. The JSON SHA-256 was `741f17e6a4d106852751726082f582141d73d35f9d61757b589ea7df178c2367`. The tracked-file check found no credential-pattern matches or generated executables. The two tracked storage data files are the intentional M3 compatibility fixture.
 
 The repository is ready for independent review before M7. M7 and M8 remain deferred.
+
+## Final engineering batch
+
+Local and remote main matched fab6af27c7fccf97e2703cf33238497afd2bc235 before editing. GitHub verified the repository is private and confirmed [baseline run 47702492167](https://github.com/orivstelq/logmantle/actions/runs/47702492167) succeeded for that SHA. Context7 MCP was unavailable. Docker behavior was checked against the official documentation and image manifests.
+
+### M7. Hosted acceptance pending
+
+Prepared the pinned image, three-voter Compose project, development CAs and leaf credentials, scoped initialization and reset, executable acceptance checks, and bounded hosted Linux Docker job. Docker image manifests were checked for Linux amd64 and arm64.
+
+Darwin arm64 diagnostics: Docker Desktop started engine 29.9.3 (Linux aarch64) and Compose v5.7.0. `docker build --tag logmantle-demo-m7-check:local .` failed with a read-only Desktop overlay snapshot while preparing the pinned Go image. `make demo-verify DEMO_STATE=.logmantle-demo-m7-first` failed because Docker information stopped responding. The host reported roughly 500 MiB available. Existing Docker resources and caches were left intact. The Compose file passed offline config validation.
+
+`make verify smoke simulation protocol-check integration security` exited 0 on Darwin arm64 with GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_PROTOC=/tmp/logmantle-batch2-tools/bin/protoc. `go test ./tools/demo` exited 0. Hosted Compose execution is required for the M7 gate.

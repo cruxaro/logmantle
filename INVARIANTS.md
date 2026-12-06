@@ -42,3 +42,5 @@ The expanded Porcupine model covers producer retries, checkpoint transitions, bo
 | --- | --- |
 | INV-18. Health, readiness and metrics use owner-safe observations. Readiness probes require a new quorum barrier. | TestProcessStreamLifecycleAndMetrics and the race suite. |
 | INV-19. Process shutdown releases directory ownership and ends pending work without requiring network progress. | TestProcessStreamLifecycleAndMetrics, TestProcessElectionAndLockRecovery and TestNetworkShutdownWithSaturatedAdmission. |
+
+The Compose acceptance command `make demo-verify` exercises INV-01 through INV-08 and INV-12 through INV-19 across authenticated inter-container replication, certificate rejection, process termination, original-volume recovery and quorum restoration. `TestProvisionedIdentitiesAndPermissions` verifies the generated voter configuration, certificate identities, usages, distinct authorities and key permissions.

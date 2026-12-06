@@ -50,3 +50,11 @@ The following commands run the full local checks, verify generated protobuf bind
 ```sh
 make verify smoke FUZZ_TIME=20s fuzz coverage simulation protocol-check integration security
 ```
+
+## Three-node Compose demonstration
+
+See [the Compose guide](docs/COMPOSE.md) for development credentials, explicit volume initialization, authenticated client commands and restart workflows. The executable acceptance test uses a fresh project and removes its own containers, network and volumes.
+
+```sh
+make demo-verify DEMO_STATE=.logmantle-demo-verification
+```

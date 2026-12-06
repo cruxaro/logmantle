@@ -2,3 +2,5 @@
 /data/
 /coverage.out
 *.test
+/.logmantle-demo*/
+/dist/
