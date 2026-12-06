@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/orivstelq/logmantle/internal/config"
+	"github.com/orivstelq/logmantle/internal/storage"
 	"github.com/spf13/cobra"
 )
 
@@ -35,6 +36,21 @@ func command() *cobra.Command {
 	validate.Flags().StringVar(&path, "file", "logmantle.toml", "configuration path")
 	group.AddCommand(validate)
 	root.AddCommand(group)
+	store := &cobra.Command{Use: "storage", Short: "Work with a node's durable log"}
+	store.AddCommand(&cobra.Command{
+		Use: "inspect <directory>", Short: "Check a stopped node's storage without modifying it", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			r, err := storage.Inspect(args[0], nil)
+			if err != nil {
+				return err
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(),
+				"cluster=%s node=%d segments=%d last_index=%d commit=%d incomplete_tail_bytes=%d\n",
+				r.ClusterID, r.NodeID, r.Segments, r.LastIndex, r.Commit, r.IncompleteTailBytes)
+			return err
+		},
+	})
+	root.AddCommand(store)
 	return root
 }
 

@@ -18,3 +18,14 @@ verify: fmt
 	go build ./...
 	go mod verify
 	git diff --check
+
+.PHONY: fuzz coverage
+
+FUZZ_TIME ?= 5s
+
+fuzz:
+	go test ./internal/storage -run '^$$' -fuzz '^FuzzDecodeRecord$$' -fuzztime $(FUZZ_TIME) -parallel 2
+
+coverage:
+	go test -coverpkg=./... -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out

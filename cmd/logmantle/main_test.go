@@ -3,7 +3,11 @@ package main
 import (
 	"bytes"
 	"path/filepath"
+
+	"github.com/orivstelq/logmantle/internal/config"
 	"testing"
+
+	"github.com/orivstelq/logmantle/internal/storage"
 )
 
 func TestCommand(t *testing.T) {
@@ -27,5 +31,19 @@ func TestCommand(t *testing.T) {
 				t.Fatalf("output = %q, error = %v", out.String(), err)
 			}
 		})
+	}
+}
+
+func TestInspectCommand(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "node")
+	if _, err := storage.Open(dir, storage.Options{Identity: config.Config{ClusterID: "test", NodeID: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	cmd := command()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetArgs([]string{"storage", "inspect", dir})
+	if err := cmd.Execute(); err != nil || out.String() != "cluster=test node=1 segments=0 last_index=0 commit=0 incomplete_tail_bytes=0\n" {
+		t.Fatalf("inspect output = %q, error = %v", out.String(), err)
 	}
 }
