@@ -32,7 +32,7 @@ Integrated etcd RawNode v3.6.0, retained google.golang.org/protobuf v1.33.0 for 
 - `GOMODCACHE=/tmp/logmantle-mod GOCACHE=/tmp/logmantle-build go test -count=1 -json ./...` exited 0 with 23 top-level tests or fuzz seed checks and 64 subtests.
 - `git diff --cached --check` exited 0. Commit 555eda95fc0574f967c89545c1a4b77e258c0136. [Hosted Linux verification passed](https://github.com/orivstelq/logmantle/actions/runs/47696671227).
 
-### M3. PASS locally
+### M3. PASS
 
 Implemented the 18 deterministic scenarios, durable transition checks, replay traces, CLI failure diagnostics and a Porcupine v1.0.3 append/read model. Fixed regression seeds are 0, 1, 42 and 0x6c6f676d616e746c. The generated corpus uses PCG inputs 20261206 and 37001 and 64 generated seeds. Automatic randomized follower election timing is outside deterministic simulation coverage.
 
@@ -43,4 +43,10 @@ Implemented the 18 deterministic scenarios, durable transition checks, replay tr
 - `bin/logmantle sim --scenario all --seed 42 --json` exited 0 twice in independent processes. The 18 JSON reports were byte-identical with SHA-256 `3cdf6517da952ab3205dd31be092caea100ab849d949dc8f38ac0efc441d8968`.
 - `bin/logmantle sim --scenario healthy --seed 42 --max-steps 4 --json` exited 1 as expected. The report included INV-09, node states, logical time and a reproduction command.
 - Porcupine accepted scenario histories and rejected six deliberately illegal histories. The checker classified the two deliberate checker-bound cases as inconclusive.
-- `git diff --cached --check` exited 0. Hosted verification for this milestone is tracked separately.
+- `git diff --cached --check` exited 0. Commit c40bd42e2bf7395422a939ce53e2efa4b964fe4e. [Hosted Linux verification passed](https://github.com/orivstelq/logmantle/actions/runs/47697711066).
+
+### Independent review checkpoint
+
+M0 through M3 passed on local Darwin arm64 and in hosted Linux verification. The private remote uses main. The M3 hosted run completed the bounded test, race, fuzz, coverage and CLI simulation suite. GitHub reported that the checkout and setup-go actions declare Node.js 20 and ran them on Node.js 24. The verification job passed.
+
+The review baseline is the M3 implementation commit recorded above, followed by this documentation checkpoint. M4 through M8 remain deferred. No milestone gate is blocked.
