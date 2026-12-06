@@ -50,7 +50,7 @@ func command() *cobra.Command {
 			return err
 		},
 	})
-	root.AddCommand(store)
+	root.AddCommand(store, simulationCommand())
 	return root
 }
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -52,6 +53,8 @@ type Report struct {
 	Segments            int    `json:"segments"`
 	LastIndex           uint64 `json:"last_index"`
 	Commit              uint64 `json:"commit"`
+	Term                uint64 `json:"term"`
+	Vote                uint64 `json:"vote"`
 	IncompleteTailBytes int    `json:"incomplete_tail_bytes"`
 }
 
@@ -102,12 +105,28 @@ func Open(dir string, options Options) (*Store, error) {
 }
 
 func Inspect(dir string, filesystem FS) (Report, error) {
+	_, report, err := inspect(dir, filesystem)
+	return report, err
+}
+
+// InspectLog returns a read-only view of the published log for verification.
+func InspectLog(dir string, filesystem FS) (Report, []raftpb.Entry, error) {
+	s, report, err := inspect(dir, filesystem)
+	if err != nil {
+		return report, nil, err
+	}
+	entries, err := s.Entries(1, report.LastIndex+1, math.MaxUint64)
+	return report, entries, err
+}
+
+func inspect(dir string, filesystem FS) (*Store, Report, error) {
 	s := newStore(dir, filesystem)
 	m, files, err := s.loadManifest()
 	if err != nil {
-		return Report{}, err
+		return nil, Report{}, err
 	}
-	return s.recover(m, files, false)
+	report, err := s.recover(m, files, false)
+	return s, report, err
 }
 
 func newStore(dir string, filesystem FS) *Store {

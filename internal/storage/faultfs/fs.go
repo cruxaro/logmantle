@@ -82,6 +82,25 @@ func (f *FS) PowerLoss() {
 	restore(f.root)
 }
 
+// DurableView copies the namespace and file contents that would survive
+// PowerLoss. Inspecting the copy leaves the running filesystem untouched.
+func (f *FS) DurableView() storage.FS {
+	return &FS{root: copyDurable(f.root)}
+}
+
+func copyDurable(n *inode) *inode {
+	out := &inode{mode: n.mode}
+	if !n.mode.IsDir() {
+		out.data = slices.Clone(n.stableData)
+		return out
+	}
+	out.children = make(map[string]*inode, len(n.stableChildren))
+	for name, child := range n.stableChildren {
+		out.children[name] = copyDurable(child)
+	}
+	return out
+}
+
 func restore(n *inode) {
 	if n.mode.IsDir() {
 		n.children = maps.Clone(n.stableChildren)

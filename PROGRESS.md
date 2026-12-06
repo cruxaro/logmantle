@@ -23,11 +23,24 @@ Raft v3.6.0 entry and HardState structures back the authoritative version 1 form
 - `GOMODCACHE=/tmp/logmantle-mod GOCACHE=/tmp/logmantle-build go test -count=1 -json ./...` exited 0 with 14 top-level tests or fuzz seed checks and 59 subtests, including 24 crash-publication cases.
 - `git diff --cached --check` exited 0. Commit b38abe4e73ad292d6dc8507b613904a3b22ec770. [Hosted Linux verification passed](https://github.com/orivstelq/logmantle/actions/runs/47695842910).
 
-### M2. PASS locally
+### M2. PASS
 
 Integrated etcd RawNode v3.6.0, retained google.golang.org/protobuf v1.33.0 for canonical append commands and verified the three-voter bootstrap, Ready ordering and replay. Tests cover message durability, stale leadership, quorum loss, suffix replacement, ReadIndex correlation, application barriers and bounded cancellation.
 
 - `GOMODCACHE=/tmp/logmantle-mod GOCACHE=/tmp/logmantle-build make verify smoke FUZZ_TIME=10s fuzz coverage` exited 0 on Darwin arm64. Full test and race suites, vet, builds, module verification, CLI and diff checks passed. Combined coverage was 85.6%.
 - FuzzDecodeRecord executed 277,077 cases and FuzzDecodeAppend executed 268,637 cases, each with two workers for 10 seconds.
 - `GOMODCACHE=/tmp/logmantle-mod GOCACHE=/tmp/logmantle-build go test -count=1 -json ./...` exited 0 with 23 top-level tests or fuzz seed checks and 64 subtests.
+- `git diff --cached --check` exited 0. Commit 555eda95fc0574f967c89545c1a4b77e258c0136. [Hosted Linux verification passed](https://github.com/orivstelq/logmantle/actions/runs/47696671227).
+
+### M3. PASS locally
+
+Implemented the 18 deterministic scenarios, durable transition checks, replay traces, CLI failure diagnostics and a Porcupine v1.0.3 append/read model. Fixed regression seeds are 0, 1, 42 and 0x6c6f676d616e746c. The generated corpus uses PCG inputs 20261206 and 37001 and 64 generated seeds. Automatic randomized follower election timing is outside deterministic simulation coverage.
+
+- `GOMODCACHE=/tmp/logmantle-mod GOCACHE=/tmp/logmantle-build make verify smoke FUZZ_TIME=20s fuzz coverage simulation` exited 0 on Darwin arm64. Formatting, vet, unit and integration tests, race detection, package builds, dependency verification and diff checks passed. Combined coverage was 87.1%.
+- FuzzDecodeRecord executed 549,807 cases and FuzzDecodeAppend executed 529,333 cases, each with two workers for 20 seconds.
+- `GOMODCACHE=/tmp/logmantle-mod GOCACHE=/tmp/logmantle-build go test -count=1 -json ./...` exited 0 with 30 top-level tests or fuzz seed checks and 233 subtests.
+- `GOMODCACHE=/tmp/logmantle-mod GOCACHE=/tmp/logmantle-build go test -count=10 -run 'Test(RegressionScenarios|GeneratedSeeds|NormalizedReplay)$' ./internal/sim` exited 0. Each repetition exercised 72 fixed-seed cases, 64 generated-seed cases and 18 pairs of identical-input replays.
+- `bin/logmantle sim --scenario all --seed 42 --json` exited 0 twice in independent processes. The 18 JSON reports were byte-identical with SHA-256 `3cdf6517da952ab3205dd31be092caea100ab849d949dc8f38ac0efc441d8968`.
+- `bin/logmantle sim --scenario healthy --seed 42 --max-steps 4 --json` exited 1 as expected. The report included INV-09, node states, logical time and a reproduction command.
+- Porcupine accepted scenario histories and rejected six deliberately illegal histories. The checker classified the two deliberate checker-bound cases as inconclusive.
 - `git diff --cached --check` exited 0. Hosted verification for this milestone is tracked separately.

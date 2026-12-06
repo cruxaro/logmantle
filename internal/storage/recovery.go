@@ -14,7 +14,7 @@ import (
 func (s *Store) recover(m manifest, files []fs.DirEntry, trimTail bool) (Report, error) {
 	report := Report{
 		ClusterID: m.identity.ClusterID, NodeID: m.identity.NodeID, Segments: len(m.segments),
-		LastIndex: m.last(), Commit: m.hard.Commit,
+		LastIndex: m.last(), Commit: m.hard.Commit, Term: m.hard.Term, Vote: m.hard.Vote,
 	}
 	referenced := make(map[string]bool, len(m.segments))
 	for _, seg := range m.segments {

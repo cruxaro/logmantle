@@ -30,3 +30,9 @@ fuzz:
 coverage:
 	go test -coverpkg=./... -coverprofile=coverage.out ./...
 	go tool cover -func=coverage.out
+
+.PHONY: simulation
+
+simulation:
+	go build -o bin/logmantle ./cmd/logmantle
+	bin/logmantle sim --scenario all --seed 42

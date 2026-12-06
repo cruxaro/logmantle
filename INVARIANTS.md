@@ -11,6 +11,18 @@
 | INV-07 | A node without quorum cannot acknowledge a new write. | Verified by TestQuorumLossAndConflictingSuffix and TestFollowerSyncFailureDoesNotReleaseReplicationAck. |
 | INV-08 | A linearizable read requires the quorum-confirmed read barrier and sufficient application. | Verified by TestReadBarrierCorrelationAndApplication, TestBootstrapElectionReplicationAndRead and TestQuorumLossAndConflictingSuffix. |
 | INV-09 | Reject oversized inputs before unbounded allocation or queue growth. | Config covered by TestDecode/max_bytes and TestDecode/oversized. Storage covered by TestStoreBounds and TestRecoveryRejectsCorruption. Client bounds covered by TestOperationBoundsAndCancellation and TestAppendCommandBoundary. |
-| INV-10 | Equivalent simulator inputs yield equivalent normalized results. | Deferred to M3 |
+| INV-10 | Equivalent simulator inputs yield equivalent normalized results. | Verified by TestNormalizedReplay and TestBoundedFailureReport. |
+| INV-11 | Observed operation histories admit a legal sequential ordering, with optional effects for ambiguous appends. | Verified by TestHistoryModel, TestHistoryBoundsAreInconclusive, TestRegressionScenarios and TestGeneratedSeeds. |
 
 The fault model excludes Byzantine consensus, malicious disk edits with recomputed checksums and undetected hardware failures. See THREAT_MODEL.md.
+
+## Transition evidence
+
+| IDs | Simulator check | Representative scenarios |
+| --- | --- | --- |
+| INV-01, INV-07 | Granted vote durability, append release ordering and a quorum of identical durable records at successful completion. | leader-before-quorum, leader-after-quorum, leader-before-response, majority-partition, follower-sync-failure, leader-sync-failure, quorum-restoration |
+| INV-02, INV-05 | Previously observed durable commits cannot regress. Every newly observed committed prefix agrees with prior prefixes. | conflicting-suffix, partition-healing, repeated-crashes, torn-tail |
+| INV-03, INV-04 | Applied events exactly match normal entries in the durable committed prefix and their one-based logical offsets. | healthy, minority-partition, reordered-messages, duplicate-messages, concurrent-history |
+| INV-06 | Inspect fails with a corruption diagnostic and the corrupted node cannot reopen. | committed-corruption |
+| INV-08 | Read receipts match a delivered heartbeat response for the request term and a sufficient applied index. | read-leadership-transition, concurrent-history |
+| INV-09 | Scheduler transitions, queued packets, client slots and history limits are enforced. | TestBoundedFailureReport, TestHistoryBoundsAreInconclusive, TestOperationBoundsAndCancellation |
