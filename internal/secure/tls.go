@@ -35,7 +35,11 @@ func PeerName(cluster string, id uint64) string {
 	return fmt.Sprintf("node-%d.peer.%s", id, namespace(cluster))
 }
 
-func readMaterial(path string) ([]byte, error) {
+func readMaterial(path string, private bool) ([]byte, error) {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, errors.New("TLS material must be a readable regular file")
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -44,6 +48,9 @@ func readMaterial(path string) ([]byte, error) {
 	st, err := f.Stat()
 	if err != nil || !st.Mode().IsRegular() {
 		return nil, errors.New("TLS material must be a regular file")
+	}
+	if private && st.Mode().Perm()&0077 != 0 {
+		return nil, errors.New("TLS private key permissions must be owner-only")
 	}
 	data, err := io.ReadAll(io.LimitReader(f, materialLimit+1))
 	if len(data) > materialLimit {
@@ -54,7 +61,7 @@ func readMaterial(path string) ([]byte, error) {
 
 func Load(files config.TLSFiles) (Material, error) {
 	var m Material
-	ca, err := readMaterial(files.CA)
+	ca, err := readMaterial(files.CA, false)
 	if err != nil {
 		return m, fmt.Errorf("read TLS roots: %w", err)
 	}
@@ -76,11 +83,11 @@ func Load(files config.TLSFiles) (Material, error) {
 	if len(m.authorityKeys) == 0 {
 		return m, errors.New("empty TLS authority bundle")
 	}
-	cert, err := readMaterial(files.Cert)
+	cert, err := readMaterial(files.Cert, false)
 	if err != nil {
 		return m, fmt.Errorf("read TLS certificate: %w", err)
 	}
-	key, err := readMaterial(files.Key)
+	key, err := readMaterial(files.Key, true)
 	if err != nil {
 		return m, fmt.Errorf("read TLS private key: %w", err)
 	}

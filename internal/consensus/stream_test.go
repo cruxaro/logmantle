@@ -63,7 +63,13 @@ func TestBaselineFixtureRecoveryAndCompatibleExtension(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Save([]raftpb.Entry{{Index: last + 1, Term: 2, Data: data}}, raftpb.HardState{Term: 2, Vote: 1, Commit: last + 1}); err != nil {
+	checkpoint, err := encodeMutation(&wire.MutationV1{Voter: 1, Request: 2, Principal: "operator",
+		Operation: &wire.MutationV1_Checkpoint{Checkpoint: &wire.CheckpointCommit{Group: "reader", Offset: 3}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := []raftpb.Entry{{Index: last + 1, Term: 2, Data: data}, {Index: last + 2, Term: 2, Data: checkpoint}}
+	if err := store.Save(entries, raftpb.HardState{Term: 2, Vote: 1, Commit: last + 2}); err != nil {
 		t.Fatal(err)
 	}
 	n, err = Open(dir, options)
@@ -71,7 +77,8 @@ func TestBaselineFixtureRecoveryAndCompatibleExtension(t *testing.T) {
 		t.Fatal(err)
 	}
 	newEvent, ok := n.AppliedEvent(3)
-	if !ok || newEvent.Payload != "new-format" || n.stream.producers[streamKey{"operator", "p"}].offset != 3 {
+	if !ok || newEvent.Payload != "new-format" || n.stream.producers[streamKey{"operator", "p"}].offset != 3 ||
+		n.stream.checkpoints[streamKey{"operator", "reader"}] != 3 {
 		t.Fatalf("mixed format replay: %+v", newEvent)
 	}
 }

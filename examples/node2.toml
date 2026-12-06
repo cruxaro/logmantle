@@ -1,0 +1,35 @@
+cluster_id = "logmantle-dev"
+node_id = 2
+
+[runtime]
+data_dir = "data/node2"
+peer_listen = "127.0.0.1:7802"
+client_listen = "127.0.0.1:7852"
+operator_listen = "127.0.0.1:7902"
+client_connections = 8
+tick_ms = 100
+peer_timeout_ms = 500
+peer_queue = 16
+peer_connections = 8
+
+[runtime.peer_tls]
+ca = "certs/peer-ca.pem"
+cert = "certs/node2-peer.pem"
+key = "certs/node2-peer-key.pem"
+
+[runtime.client_tls]
+ca = "certs/stream-ca.pem"
+cert = "certs/node2-stream.pem"
+key = "certs/node2-stream-key.pem"
+
+[[runtime.peers]]
+id = 1
+address = "127.0.0.1:7801"
+
+[[runtime.peers]]
+id = 2
+address = "127.0.0.1:7802"
+
+[[runtime.peers]]
+id = 3
+address = "127.0.0.1:7803"

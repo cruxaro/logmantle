@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -247,4 +248,48 @@ func TestNetworkPartitions(t *testing.T) {
 		}
 		return true
 	})
+}
+
+func TestNetworkShutdownWithSaturatedAdmission(t *testing.T) {
+	cfgs, _ := testkit.Configs(t, "saturated-shutdown")
+	if err := Initialize(cfgs[1]); err != nil {
+		t.Fatal(err)
+	}
+	host, err := Start(t.Context(), cfgs[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	entered, release := make(chan struct{}), make(chan struct{})
+	var gate sync.Once
+	unblock := func() { gate.Do(func() { close(release) }) }
+	t.Cleanup(func() { unblock(); host.Stop(); host.Wait() })
+	host.inbox <- request{
+		ctx: t.Context(), reply: make(chan accepted, 1),
+		run: func(*consensus.Node, uint64) (consensus.Ticket, error) {
+			close(entered)
+			<-release
+			return consensus.Ticket{}, consensus.ErrNotLeader
+		},
+	}
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("owner did not enter scheduled work")
+	}
+	for range cap(host.inbox) {
+		host.inbox <- request{ctx: t.Context(), reply: make(chan accepted, 1)}
+	}
+	if _, err := host.Append(t.Context(), "full"); !errors.Is(err, consensus.ErrCapacity) {
+		t.Fatalf("saturated admission: %v", err)
+	}
+	host.Stop()
+	unblock()
+	select {
+	case <-host.Done():
+		if err := host.Wait(); err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("shutdown blocked on a full queue")
+	}
 }

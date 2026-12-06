@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/orivstelq/logmantle/internal/config"
 	"github.com/orivstelq/logmantle/internal/limits"
@@ -23,8 +24,9 @@ var (
 )
 
 type Options struct {
-	FS       FS
-	Identity config.Config
+	ObserveSync func(time.Duration)
+	FS          FS
+	Identity    config.Config
 	// SegmentBytes is zero for the default. An existing log retains its limit.
 	SegmentBytes int
 }
@@ -39,12 +41,13 @@ type location struct {
 // Store serializes mutation, and permits concurrent readers. One Store may
 // own a directory at a time. A failed store must be reopened before reuse.
 type Store struct {
-	mu        sync.RWMutex
-	fs        FS
-	dir       string
-	m         manifest
-	locations []location
-	failed    error
+	mu          sync.RWMutex
+	fs          FS
+	dir         string
+	m           manifest
+	locations   []location
+	failed      error
+	observeSync func(time.Duration)
 }
 
 type Report struct {
@@ -77,6 +80,7 @@ func open(dir string, options Options, existing bool) (*Store, error) {
 		return nil, fmt.Errorf("%w: invalid segment size", ErrLimit)
 	}
 	s := newStore(dir, options.FS)
+	s.observeSync = options.ObserveSync
 	if !existing {
 		created := s.fs.Mkdir(s.dir, 0700)
 		if created != nil && !errors.Is(created, fs.ErrExist) {
@@ -293,7 +297,7 @@ func (s *Store) syncDirectory(path string) error {
 	if err != nil {
 		return fmt.Errorf("open directory for synchronization: %w", err)
 	}
-	if err := errors.Join(f.Sync(), f.Close()); err != nil {
+	if err := errors.Join(s.sync(f), f.Close()); err != nil {
 		return fmt.Errorf("synchronize directory %s: %w", path, err)
 	}
 	return nil
@@ -309,7 +313,7 @@ func (s *Store) writeNew(name string, data []byte) error {
 		writeErr = io.ErrShortWrite
 	}
 	if writeErr == nil {
-		writeErr = f.Sync()
+		writeErr = s.sync(f)
 	}
 	if err := errors.Join(writeErr, f.Close()); err != nil {
 		return fmt.Errorf("write or synchronize %s: %w", name, err)
@@ -360,4 +364,14 @@ func (s *Store) Usage() Usage {
 		u.Bytes += segment.size
 	}
 	return u
+}
+
+func (s *Store) sync(f File) error {
+	if s.observeSync == nil {
+		return f.Sync()
+	}
+	start := time.Now()
+	err := f.Sync()
+	s.observeSync(time.Since(start))
+	return err
 }

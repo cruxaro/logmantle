@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/orivstelq/logmantle/internal/config"
 	"github.com/orivstelq/logmantle/internal/limits"
@@ -43,6 +44,7 @@ const (
 )
 
 type Options struct {
+	ObserveSync     func(time.Duration)
 	Identity        config.Config
 	RequireExisting bool
 	FS              storage.FS
@@ -54,12 +56,14 @@ type Options struct {
 }
 
 type Status struct {
-	ID, Term, Leader      uint64
-	IsLeader              bool
-	Last, Commit, Applied uint64
-	Events                uint64
-	Pending               int
-	Stopped               bool
+	MutationCapacity              bool
+	StorageBytes, StorageSegments int
+	ID, Term, Leader              uint64
+	IsLeader                      bool
+	Last, Commit, Applied         uint64
+	Events                        uint64
+	Pending                       int
+	Stopped                       bool
 }
 
 type Event struct {
@@ -90,7 +94,7 @@ func Open(dir string, opts Options) (*Node, error) {
 	if opts.RequireExisting {
 		openStorage = storage.OpenExisting
 	}
-	disk, err := openStorage(dir, storage.Options{FS: opts.FS, Identity: opts.Identity})
+	disk, err := openStorage(dir, storage.Options{FS: opts.FS, Identity: opts.Identity, ObserveSync: opts.ObserveSync})
 	if err != nil {
 		return nil, err
 	}
@@ -188,9 +192,10 @@ func (n *Node) Status() Status {
 	basic := n.raw.BasicStatus()
 	hard := n.disk.HardState()
 	last, _ := n.disk.LastIndex()
+	usage := n.disk.Usage()
 	return Status{
-		ID: basic.ID, Term: basic.Term, Leader: basic.Lead, IsLeader: basic.RaftState == raft.StateLeader && n.stopped == nil,
-		Last: last, Commit: hard.Commit, Applied: n.applied, Events: uint64(len(n.stream.events)),
+		MutationCapacity: n.hasMutationCapacity(limits.PayloadBytes + 32), ID: basic.ID, Term: basic.Term, Leader: basic.Lead, IsLeader: basic.RaftState == raft.StateLeader && n.stopped == nil,
+		Last: last, StorageBytes: usage.Bytes, StorageSegments: usage.Segments, Commit: hard.Commit, Applied: n.applied, Events: uint64(len(n.stream.events)),
 		Pending: len(n.operations), Stopped: n.stopped != nil,
 	}
 }

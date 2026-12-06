@@ -68,7 +68,7 @@ With GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_P
 
 Local networking tests required the loopback capability outside the default workspace sandbox. Commit 2ba648233745056ed35b09d904a0050b67882694. [Hosted Linux verification passed](https://github.com/orivstelq/logmantle/actions/runs/47699621285).
 
-### M5. PASS locally
+### M5. PASS
 
 Implemented mutually authenticated stream operations, principal-scoped producer and checkpoint namespaces, bounded fetches, legacy command replay and version 1 stream mutations. The fixture was produced with the verified baseline libraries and reopened with the original binary event bytes and offsets. The 18 original scenarios and the stream-mutations scenario passed.
 
@@ -77,4 +77,19 @@ With GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_P
 - `go test -count=3 -run 'TestNetworkStreamOperations|TestNetworkClientTrustIsolation' ./internal/nodehost` exited 0. The suite tested real gRPC failover, retries, binary fetches, checkpoint recovery, quorum loss and trust separation.
 - `make verify smoke fuzz coverage simulation protocol-check integration` exited 0. All suites and races passed, total statement coverage was 80.3% and the 19 scenarios passed at seed 42. Each fuzz target ran for five seconds. The decoder execution counts were 152,584 record, 71,401 legacy append and 79,402 mutation.
 - `go test -count=1 -json ./...` exited 0 with 44 top-level tests or seed checks and 252 subtests. The fixture test was rerun with `go test -count=1 -run '^TestBaselineFixtureRecoveryAndCompatibleExtension$' ./internal/consensus` and exited 0.
+- `git diff --cached --check` found no issues. Commit 35d26a6e66f368f8eb605be782dc788f0f686430. [Hosted Linux verification passed](https://github.com/orivstelq/logmantle/actions/runs/47700640413).
+
+### M6. PASS locally
+
+Added the operator status command, loopback health, quorum readiness and Prometheus endpoints, structured logs, bounded shutdown and complete three-node configuration examples. Metrics use atomic status snapshots and record real filesystem Sync durations. The final runtime still reports v0.1.0-dev. The Prometheus Go client is pinned at v1.25.0.
+
+With GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_PROTOC=/tmp/logmantle-batch2-tools/bin/protoc:
+
+- `make verify smoke FUZZ_TIME=20s fuzz coverage simulation protocol-check integration security` exited 0 on Darwin arm64. Vet, full tests and races, builds, dependency verification, example configuration validation, generated code comparison and security audit passed. Coverage was 81.5%.
+- FuzzDecodeRecord executed 642,508 cases and FuzzDecodeAppend executed 296,541 cases, each with two workers for 20 seconds. FuzzDecodeMutation executed 73,090 cases with a 20-second budget and reported completion at 21 seconds.
+- `go test -count=1 -json ./...` exited 0 with 46 top-level tests or seed checks and 252 subtests.
+- `go test -count=10 -run 'Test(Network|Process|AuthenticatedPeer|OutboundBackpressure|MissingStorage)' ./internal/nodehost ./internal/peer ./cmd/logmantle` exited 0 after ten repetitions. The process suite checked TLS appends and fetches, leader termination, follower restart, quorum loss, duplicate retries, checkpoint recovery, metrics and pending operation shutdown.
+- The first full race run failed because a test inspected follower health before the third process had opened its listener. The test now waits for all three listeners. `go test -race -count=3 -run '^TestProcessStreamLifecycleAndMetrics$' ./cmd/logmantle` and the repeated full race suite exited 0.
+- `go test -count=10 -run 'Test(RegressionScenarios|GeneratedSeeds|NormalizedReplay)$' ./internal/sim` exited 0. Each repetition covered 76 fixed-seed cases, 64 generated-seed cases and 19 replay pairs. Porcupine rejected the six original and four added illegal histories. Bound tests treated inconclusive results as failures of verification.
+- Govulncheck v1.10.0 initially identified two module-level x/net advisories that were unreachable from the executable. The dependency was updated to v0.62.0, the fixed version for GO-2026-6860 and GO-2026-6866. The related x/sys and x/text dependencies advanced to v0.49.0 and v0.43.0. `make security` exited 0 and reported no vulnerabilities in the final scan.
 - `git diff --cached --check` found no issues. Hosted verification is pending.

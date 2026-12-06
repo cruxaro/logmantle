@@ -153,6 +153,34 @@ func TestNetworkStreamOperations(t *testing.T) {
 	if err != nil || cp.Offset != 1 {
 		t.Fatalf("checkpoint after failover: %v %v", cp, err)
 	}
+	type committed struct {
+		value  string
+		result *wire.AppendReply
+	}
+	commits := make(chan committed, 2)
+	for _, value := range []string{"producer-a", "producer-b"} {
+		go func() {
+			result, err := clients[leader].Append(t.Context(), &wire.AppendRequest{Producer: value, Sequence: 1, Payload: []byte(value)})
+			if err != nil {
+				t.Error(err)
+			}
+			commits <- committed{value, result}
+		}()
+	}
+	c, d := <-commits, <-commits
+	if c.result == nil || d.result == nil || c.result.Offset+d.result.Offset != 7 || c.result.Offset == d.result.Offset {
+		t.Fatalf("concurrent producers did not allocate offsets 3 and 4: %v %v", c, d)
+	}
+	page, err = clients[leader].Fetch(t.Context(), &wire.FetchRequest{Offset: 3})
+	if err != nil || len(page.Events) != 2 || page.HighWater != 4 || page.NextOffset != 5 {
+		t.Fatalf("ordered fetch after concurrent appends: %v %v", page, err)
+	}
+	for _, entry := range []committed{c, d} {
+		got := page.Events[entry.result.Offset-3]
+		if got.Offset != entry.result.Offset || string(got.Payload) != entry.value {
+			t.Fatalf("offset %d resolved to wrong payload: %v", entry.result.Offset, got)
+		}
+	}
 	for id := uint64(1); id <= 3; id++ {
 		if id != leader {
 			nodes[id].Stop()

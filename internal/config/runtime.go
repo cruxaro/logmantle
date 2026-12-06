@@ -9,6 +9,7 @@ import (
 
 // Runtime configures the process without changing its persisted identity.
 type Runtime struct {
+	OperatorListen    string    `toml:"operator_listen"`
 	ClientListen      string    `toml:"client_listen"`
 	ClientTLS         *TLSFiles `toml:"client_tls"`
 	ClientConnections int       `toml:"client_connections"`
@@ -53,6 +54,14 @@ func (c Config) Node() (Runtime, error) {
 	}
 	r := *c.Runtime
 	r.Peers = append([]Peer(nil), r.Peers...)
+	if r.OperatorListen == "" {
+		r.OperatorListen = fmt.Sprintf("127.0.0.1:%d", 7900+c.NodeID)
+	}
+	op, err := netip.ParseAddrPort(r.OperatorListen)
+	if err != nil || !validAddress(r.OperatorListen, true) || !op.Addr().IsLoopback() ||
+		r.OperatorListen == r.PeerListen || r.OperatorListen == r.ClientListen {
+		return Runtime{}, errors.New("operator listener must be a separate loopback IP:port")
+	}
 	if r.TickMS == 0 {
 		r.TickMS = 100
 	}

@@ -60,14 +60,8 @@ func (n *Node) Append(payload string, deadline uint64) (Ticket, error) {
 }
 
 func (n *Node) propose(op *operation, data []byte) (Ticket, error) {
-	usage := n.disk.Usage()
-	// An entry can rotate a segment. Leave room for election entries even
-	// when client mutations have reached their admission ceiling.
-	const reserveEntries, reserveSegments, reserveBytes = 128, 16, 64 << 10
 	size := len(data) + 32
-	if usage.Entries+uint64(n.queuedEntries)+1 > limits.Entries-reserveEntries ||
-		usage.Segments+n.queuedEntries+1 > limits.Segments-reserveSegments ||
-		usage.Bytes+n.queuedBytes+size > limits.StorageBytes-reserveBytes {
+	if !n.hasMutationCapacity(size) {
 		return Ticket{}, fmt.Errorf("%w: Raft log mutation capacity", ErrCapacity)
 	}
 	if err := n.raw.Propose(data); err != nil {
@@ -76,6 +70,16 @@ func (n *Node) propose(op *operation, data []byte) (Ticket, error) {
 	n.queuedEntries++
 	n.queuedBytes += size
 	return n.track(op), nil
+}
+
+func (n *Node) hasMutationCapacity(size int) bool {
+	usage := n.disk.Usage()
+	// An entry can rotate a segment. Leave room for election entries even
+	// when client mutations have reached their admission ceiling.
+	const reserveEntries, reserveSegments, reserveBytes = 128, 16, 64 << 10
+	return usage.Entries+uint64(n.queuedEntries)+1 <= limits.Entries-reserveEntries &&
+		usage.Segments+n.queuedEntries+1 <= limits.Segments-reserveSegments &&
+		usage.Bytes+n.queuedBytes+size <= limits.StorageBytes-reserveBytes
 }
 
 func (n *Node) Read(offset, deadline uint64) (Ticket, error) {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"time"
 
 	"github.com/orivstelq/logmantle/internal/config"
 	"github.com/orivstelq/logmantle/internal/consensus"
@@ -86,11 +87,22 @@ func (s *streamServer) close() {
 	if s == nil {
 		return
 	}
-	s.server.Stop()
-	s.listener.Close()
-	if s.done != nil {
-		<-s.done
+	if s.done == nil {
+		s.server.Stop()
+		s.listener.Close()
+		return
 	}
+	graceful := make(chan struct{})
+	go func() { s.server.GracefulStop(); close(graceful) }()
+	timer := time.NewTimer(time.Second)
+	defer timer.Stop()
+	select {
+	case <-graceful:
+	case <-timer.C:
+		s.server.Stop()
+		<-graceful
+	}
+	<-s.done
 }
 
 func (s *streamServer) failures() <-chan error {
@@ -116,9 +128,11 @@ func (s *streamServer) Append(ctx context.Context, req *wire.AppendRequest) (*wi
 	if err != nil {
 		return nil, err
 	}
-	r, err := s.host.do(ctx, func(n *consensus.Node, deadline uint64) (consensus.Ticket, error) {
+	started := time.Now()
+	r, err := s.host.do(ctx, true, func(n *consensus.Node, deadline uint64) (consensus.Ticket, error) {
 		return n.Produce(actor, req.Producer, req.Sequence, req.Payload, deadline)
 	})
+	s.host.metrics.observe("append", true, started, r, err)
 	if err != nil {
 		return nil, s.classify(err, true)
 	}
@@ -136,9 +150,11 @@ func (s *streamServer) Fetch(ctx context.Context, req *wire.FetchRequest) (*wire
 	if bytes == 0 {
 		bytes = consensus.MaxFetchBytes
 	}
-	r, err := s.host.do(ctx, func(n *consensus.Node, deadline uint64) (consensus.Ticket, error) {
+	started := time.Now()
+	r, err := s.host.do(ctx, false, func(n *consensus.Node, deadline uint64) (consensus.Ticket, error) {
 		return n.Fetch(req.Offset, int(count), int(bytes), deadline)
 	})
+	s.host.metrics.observe("fetch", false, started, r, err)
 	if err != nil {
 		return nil, s.classify(err, false)
 	}
@@ -150,9 +166,11 @@ func (s *streamServer) CommitCheckpoint(ctx context.Context, req *wire.CommitChe
 	if err != nil {
 		return nil, err
 	}
-	r, err := s.host.do(ctx, func(n *consensus.Node, deadline uint64) (consensus.Ticket, error) {
+	started := time.Now()
+	r, err := s.host.do(ctx, true, func(n *consensus.Node, deadline uint64) (consensus.Ticket, error) {
 		return n.CommitCheckpoint(actor, req.Group, req.Offset, deadline)
 	})
+	s.host.metrics.observe("checkpoint_commit", true, started, r, err)
 	if err != nil {
 		return nil, s.classify(err, true)
 	}
@@ -164,9 +182,11 @@ func (s *streamServer) ReadCheckpoint(ctx context.Context, req *wire.ReadCheckpo
 	if err != nil {
 		return nil, err
 	}
-	r, err := s.host.do(ctx, func(n *consensus.Node, deadline uint64) (consensus.Ticket, error) {
+	started := time.Now()
+	r, err := s.host.do(ctx, false, func(n *consensus.Node, deadline uint64) (consensus.Ticket, error) {
 		return n.ReadCheckpoint(actor, req.Group, deadline)
 	})
+	s.host.metrics.observe("checkpoint_read", false, started, r, err)
 	if err != nil {
 		return nil, s.classify(err, false)
 	}

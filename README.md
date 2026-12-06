@@ -30,3 +30,23 @@ logmantle fetch <offset> --max-records 64 --max-bytes 262144
 logmantle checkpoint commit <group> <offset>
 logmantle checkpoint read <group>
 ```
+
+## Node operations
+
+The three configurations in [examples](examples/) share one voter list and provide separate peer, stream and operator addresses. Provide the referenced roots and leaf certificates before running a node. The namespace formula and certificate usages are in [SPEC.md](SPEC.md). The stream server and client certificates use the dedicated stream CA. Create the `data` parent directory and give each TLS key owner-only permissions.
+
+```sh
+make smoke
+mkdir -p data
+bin/logmantle node init --file examples/node1.toml
+bin/logmantle node init --file examples/node2.toml
+bin/logmantle node init --file examples/node3.toml
+```
+
+Run `bin/logmantle node run --file examples/node1.toml` and the matching commands for nodes 2 and 3 in separate terminals. Run `bin/logmantle node status --file examples/node1.toml` for the local snapshot. The operator endpoint at 127.0.0.1:7901 serves health, readiness and metrics for node 1. A live follower passes health and fails readiness for leader-only operations. SIGINT or SIGTERM initiates a bounded shutdown.
+
+The following commands run the full local checks, verify generated protobuf bindings and scan the executable against the Go vulnerability database.
+
+```sh
+make verify smoke FUZZ_TIME=20s fuzz coverage simulation protocol-check integration security
+```

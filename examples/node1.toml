@@ -4,6 +4,9 @@ node_id = 1
 [runtime]
 data_dir = "data/node1"
 peer_listen = "127.0.0.1:7801"
+client_listen = "127.0.0.1:7851"
+operator_listen = "127.0.0.1:7901"
+client_connections = 8
 tick_ms = 100
 peer_timeout_ms = 500
 peer_queue = 16
@@ -13,6 +16,11 @@ peer_connections = 8
 ca = "certs/peer-ca.pem"
 cert = "certs/node1-peer.pem"
 key = "certs/node1-peer-key.pem"
+
+[runtime.client_tls]
+ca = "certs/stream-ca.pem"
+cert = "certs/node1-stream.pem"
+key = "certs/node1-stream-key.pem"
 
 [[runtime.peers]]
 id = 1

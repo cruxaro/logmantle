@@ -122,7 +122,7 @@ func Addresses(t testing.TB, count int) []string {
 
 func Configs(t testing.TB, cluster string) ([4]config.Config, Authority) {
 	t.Helper()
-	addresses := Addresses(t, 3)
+	addresses := Addresses(t, 6)
 	ca := NewAuthority(t, "peer-ca")
 	var out [4]config.Config
 	var peers []config.Peer
@@ -132,7 +132,7 @@ func Configs(t testing.TB, cluster string) ([4]config.Config, Authority) {
 	dir := t.TempDir()
 	for id := uint64(1); id <= 3; id++ {
 		out[id] = config.Config{ClusterID: cluster, NodeID: id, Runtime: &config.Runtime{
-			DataDir: filepath.Join(dir, fmt.Sprint(id)), PeerListen: addresses[id-1], Peers: append([]config.Peer(nil), peers...),
+			DataDir: filepath.Join(dir, fmt.Sprint(id)), PeerListen: addresses[id-1], OperatorListen: addresses[id+2], Peers: append([]config.Peer(nil), peers...),
 			PeerTLS: ca.Issue(t, PeerCertificate(cluster, id)), TickMS: 30, PeerTimeoutMS: 150, Queue: 8, Connections: 8,
 		}}
 	}

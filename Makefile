@@ -10,6 +10,7 @@ smoke:
 	go build -o bin/logmantle ./cmd/logmantle
 	bin/logmantle version
 	bin/logmantle config validate
+	for cfg in examples/*.toml; do bin/logmantle config validate --file "$$cfg" || exit; done
 
 verify: fmt
 	go vet ./...
@@ -48,3 +49,7 @@ protocol-check:
 
 integration:
 	go test -count=1 -run 'Test(Network|Process|AuthenticatedPeer|OutboundBackpressure|MissingStorage)' ./internal/nodehost ./internal/peer ./cmd/logmantle
+
+.PHONY: security
+security:
+	sh scripts/security.sh

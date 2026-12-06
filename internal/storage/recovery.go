@@ -112,7 +112,7 @@ func (s *Store) truncateTail(seg segment) error {
 	}
 	err = f.Truncate(int64(seg.size))
 	if err == nil {
-		err = f.Sync()
+		err = s.sync(f)
 	}
 	if err := errors.Join(err, f.Close()); err != nil {
 		return fmt.Errorf("truncate or synchronize active segment: %w", err)

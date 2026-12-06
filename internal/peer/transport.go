@@ -32,6 +32,7 @@ type route struct {
 	conn   *grpc.ClientConn
 	queue  chan *wire.PeerMessage
 	failed atomic.Bool
+	state  atomic.Int32
 }
 
 type Transport struct {
@@ -146,6 +147,7 @@ func (t *Transport) Send(packet consensus.Packet) error {
 func (t *Transport) drop(r *route) {
 	t.drops.Add(1)
 	r.failed.Store(true)
+	r.state.Store(2)
 }
 
 func (t *Transport) deliver(ctx context.Context, r *route) {
@@ -160,6 +162,8 @@ func (t *Transport) deliver(ctx context.Context, r *route) {
 			cancel()
 			if err != nil {
 				t.drop(r)
+			} else {
+				r.state.Store(1)
 			}
 		}
 	}
@@ -203,14 +207,16 @@ func (t *Transport) Unreachable(id uint64) bool {
 }
 
 type Stats struct {
+	States           [4]int32
 	Failures         uint64
 	Queued, Capacity int
 }
 
 func (t *Transport) Stats() Stats {
 	s := Stats{Failures: t.drops.Load(), Queued: len(t.inbox), Capacity: cap(t.inbox)}
-	for _, r := range t.routes {
+	for id, r := range t.routes {
 		if r != nil {
+			s.States[id] = r.state.Load()
 			s.Queued += len(r.queue)
 			s.Capacity += cap(r.queue)
 		}
