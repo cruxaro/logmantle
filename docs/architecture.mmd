@@ -1,0 +1,23 @@
+flowchart TD
+  client["Authenticated stream client"] --> stream["Stream gRPC listener and stream CA"]
+  peer["Authenticated Raft voter"] <--> transport["Peer gRPC listener and peer CA"]
+  stream --> admission["Bounded mutation and read admission"]
+  transport --> inbox["Bounded peer inbox"]
+  admission --> owner["Single-owner RawNode"]
+  inbox --> owner
+  owner --> ready["Raft Ready batch"]
+  ready --> durable["Synchronous segmented log and HardState publication"]
+  durable --> messages["Bounded outbound Raft delivery"]
+  messages --> transport
+  durable --> apply["Apply durable committed prefix"]
+  apply --> state["Ordered events, producer receipts and checkpoints"]
+  owner --> barrier["Quorum-confirmed ReadIndex and applied-index gate"]
+  state --> barrier
+  state --> mutation["Committed and applied mutation receipt"]
+  barrier --> response["Consistent fetch or checkpoint read"]
+  mutation --> stream
+  response --> stream
+  owner --> status["Atomic status snapshot"]
+  durable --> timing["Synchronization latency"]
+  status --> metrics["Loopback operator status and Prometheus metrics"]
+  timing --> metrics

@@ -12,6 +12,9 @@ import (
 // Check the outer protobuf before the Raft decoder can allocate entries or
 // recurse through internal message fields such as Responses or Snapshot.
 func decodeMessage(data []byte, out *raftpb.Message) error {
+	if len(data) > limits.MessageBytes {
+		return errors.New("Raft message exceeds frame size limit")
+	}
 	raw := data
 	var fields uint16
 	entries := 0

@@ -336,11 +336,25 @@ func (p *project) verifyImage(ctx context.Context) error {
 		return fmt.Errorf("unexpected runtime identity: %s", image)
 	}
 	fmt.Println("Verified image", image)
-	if _, err := command(ctx, 8*time.Second, nil, nil, "run", "--rm", "--network", "none", "--read-only", "--entrypoint", "/bin/sh", p.image(), "-ec", `
-test "$(id -u)" = 10001
-test -z "$(find / -xdev -type f \( -name '*-key.pem' -o -name '*.key' -o -name node.toml -o -name '*.lm' \) -print)"
-`); err != nil {
+	version, err := command(ctx, 8*time.Second, nil, nil, "run", "--rm", "--network", "none", p.image(), "version")
+	if err != nil || version != "logmantle v0.1.0-rc.1" {
+		return fmt.Errorf("unexpected candidate image version %q: %v", version, err)
+	}
+	fmt.Println("Verified candidate executable version", version)
+	if _, err := command(ctx, 8*time.Second, nil, nil, "run", "--rm", "--network", "none", "--read-only",
+		"--entrypoint", "/bin/sh", p.image(), "-ec", `test "$(id -u)" = 10001`); err != nil {
 		return err
+	}
+	// The audit reads the pristine root filesystem without credentials,
+	// volumes or a running node process.
+	if _, err := command(ctx, 12*time.Second, nil, nil, "run", "--rm", "--network", "none", "--read-only",
+		"--user", "0:0", "--cap-drop", "ALL", "--entrypoint", "/bin/sh", p.image(), "-ec", `
+files=$(find / -xdev -type f \( -name '*-key.pem' -o -name '*.key' -o -name node.toml -o -name '*.lm' \) -print)
+test -z "$files"
+material=$(find / -xdev -type f -exec grep -l -E '^-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----' {} ';')
+test -z "$material"
+`); err != nil {
+		return fmt.Errorf("candidate image credential audit: %w", err)
 	}
 	// Read the valid configuration from a volume while the image provides
 	// no voter state at its configured data-directory path.

@@ -44,3 +44,15 @@ The expanded Porcupine model covers producer retries, checkpoint transitions, bo
 | INV-19. Process shutdown releases directory ownership and ends pending work without requiring network progress. | TestProcessStreamLifecycleAndMetrics, TestProcessElectionAndLockRecovery and TestNetworkShutdownWithSaturatedAdmission. |
 
 The Compose acceptance command `make demo-verify` exercises INV-01 through INV-08 and INV-12 through INV-19 across authenticated inter-container replication, certificate rejection, process termination, original-volume recovery and quorum restoration. `TestProvisionedIdentitiesAndPermissions` verifies the generated voter configuration, certificate identities, usages, distinct authorities and key permissions.
+
+## Candidate code review
+
+| Invariants | Candidate review and evidence |
+| --- | --- |
+| INV-01, INV-02, INV-03, INV-04, INV-05, INV-06 | Store.Save rejects conflicting committed bytes and publishes the manifest before the Ready batch releases messages. Applied events originate from ordered durable committed entries. Storage crash, checksum, replacement and legacy recovery tests cover these transitions. |
+| INV-07, INV-08, INV-11 | Append completion follows apply. ReadIndex uses term and sequence correlation and resolves only once the applied index reaches the recorded barrier. Quorum-loss process and Compose tests and Porcupine histories exercise these outcomes. |
+| INV-09, INV-12, INV-14, INV-16, INV-17 | Message framing is size-bounded before decoding. Canonical frames and peer identity must pass before RawNode. Stream credentials use a separate authority. Mutation admission reserves storage and transport pressure cannot stop the owner. Peer fuzzing, credential rejection, capacity and queue tests cover these paths. |
+| INV-10, INV-15 | Deterministic campaigns, replay inputs and bounded histories remain reproducible. Replicated producer retries and checkpoints are covered by stream-mutations, legacy recovery and Compose failover verification. |
+| INV-13, INV-18, INV-19 | Startup locks the original directory and requires existing published state. Readiness checks quorum, while operator status uses the atomic owner snapshot. Shutdown bounds client and peer cleanup. Independent process tests cover shutdown with outstanding work and missing or duplicate ownership. |
+
+A timeout after possible mutation admission leaves an ambiguous result. Deterministic campaigns and modeled power loss exercise the listed invariants within the declared failure model.

@@ -13,7 +13,7 @@ import (
 )
 
 // Development builds retain this label until a release is cut.
-const version = "v0.1.0-dev"
+var version = "v0.1.0-dev"
 
 func command() *cobra.Command {
 	root := &cobra.Command{Use: "logmantle", Short: "Logmantle streaming engine", SilenceUsage: true, SilenceErrors: true}

@@ -106,10 +106,32 @@ The repository is ready for independent review before M7. M7 and M8 remain defer
 
 Local and remote main matched fab6af27c7fccf97e2703cf33238497afd2bc235 before editing. GitHub verified the repository is private and confirmed [baseline run 47702492167](https://github.com/orivstelq/logmantle/actions/runs/47702492167) succeeded for that SHA. Context7 MCP was unavailable. Docker behavior was checked against the official documentation and image manifests.
 
-### M7. Hosted acceptance pending
+### M7. PASS
 
 Prepared the pinned image, three-voter Compose project, development CAs and leaf credentials, scoped initialization and reset, executable acceptance checks, and bounded hosted Linux Docker job. Docker image manifests were checked for Linux amd64 and arm64.
 
 Darwin arm64 diagnostics: Docker Desktop started engine 29.9.3 (Linux aarch64) and Compose v5.7.0. `docker build --tag logmantle-demo-m7-check:local .` failed with a read-only Desktop overlay snapshot while preparing the pinned Go image. `make demo-verify DEMO_STATE=.logmantle-demo-m7-first` failed because Docker information stopped responding. The host reported roughly 500 MiB available. Existing Docker resources and caches were left intact. The Compose file passed offline config validation.
 
-`make verify smoke simulation protocol-check integration security` exited 0 on Darwin arm64 with GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_PROTOC=/tmp/logmantle-batch2-tools/bin/protoc. `go test ./tools/demo` exited 0. Hosted Compose execution is required for the M7 gate.
+`make verify smoke simulation protocol-check integration security` exited 0 on Darwin arm64 with GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_PROTOC=/tmp/logmantle-batch2-tools/bin/protoc. `go test ./tools/demo` exited 0. Commit 7de19d07a84dcf55b04efea998a39c211d68f682 passed [hosted native and Compose verification](https://github.com/orivstelq/logmantle/actions/runs/47704736450). Hosted `make demo-verify DEMO_STATE=.logmantle-demo-ci` built and inspected the Linux amd64 image as UID 10001, brought up three authenticated voters and verified offsets 1 through 5. Graceful failover reached readiness in 1.690 seconds and abrupt failover in 1.738 seconds in that run. The isolated voter's append outcome was unknown and fetch failed. The exact retry after restoration returned offset 5 as a duplicate. Checkpoint 2, persistent container recreation, certificate and ownership rejection, missing-storage rejection and cleanup all passed. Local Linux arm64 container execution remains unverified.
+
+### M8. Local acceptance evidence
+
+Froze the release scope without new product operations. The candidate build stamps v0.1.0-rc.1, uses Go 1.27.4 with a pinned architecture baseline, and packages the executable, license, usage guide and release notes. Source builds retain the development version. The peer frame decoder gained its own size check and a fuzz target. INVARIANTS.md maps the release review to the implementation and regression checks.
+
+The Darwin arm64 verification used GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_PROTOC=/tmp/logmantle-batch2-tools/bin/protoc:
+
+- `make verify smoke FUZZ_TIME=30s fuzz coverage simulation protocol-check integration security release-audit` exited 0. It verified formatting, vet, full tests and races, builds, dependencies, CLI examples, generated protocol reproducibility, integration and security. Total statement coverage was 63.4% including the new benchmark and release tools.
+- `go test -count=1 -json ./...` exited 0 with 49 top-level tests or fuzz seed checks and 255 subtests across eight test packages. The separate uncached `go test -race -count=1 ./...` exited 0 across all eight test packages.
+- Record, legacy append, stream mutation and peer framing fuzzers executed 902,085, 443,952, 357,659 and 233,101 cases respectively. Each used two workers and a 30-second budget. The last two reported completion at 31 seconds. All exited 0.
+- `go test -count=10 -run 'Test(Network|Process|AuthenticatedPeer|OutboundBackpressure|MissingStorage)' ./internal/nodehost ./internal/peer ./cmd/logmantle` exited 0 without failures. Package timings were 58.393, 3.736 and 34.706 seconds.
+- `go test -count=10 -run 'Test(RegressionScenarios|GeneratedSeeds|NormalizedReplay|HistoryModel|StreamHistory)' ./internal/sim` exited 0. Each repetition exercised 76 fixed-seed cases, 64 generated-seed cases and 19 replay pairs. Porcupine accepted the valid histories and rejected ten deliberately illegal histories. Deliberate checker-bound cases were inconclusive as expected. Two independent candidate invocations of `logmantle sim --scenario all --seed 42 --json` exited 0 and produced the same 357,156 bytes with SHA-256 `741f17e6a4d106852751726082f582141d73d35f9d61757b589ea7df178c2367`.
+- `make security` ran govulncheck v1.10.0 on December 6, 2026. It scanned the application, 19 dependency modules and the Go 1.27.4 standard library and reported no vulnerabilities. `go mod verify` passed. `make release-audit` found zero credential candidates in the pre-staging audit.
+- `make release-candidate TARGET=darwin/arm64` and `make release-candidate TARGET=linux/amd64` built byte-identical archives across repeated builds. `make release-verify` for both targets exited 0. Darwin passed native execution and Linux passed local archive and executable metadata checks. The archives are listed below.
+- `go build -o bin/logmantle-benchmark ./tools/benchmark` built the harness. Running `bin/logmantle-benchmark -binary <extracted Darwin candidate>/logmantle -storage 'APFS, native disposable directories on the internal system volume'` exited 0 with 4,320 operation and storage samples plus six measured failovers. The run recorded zero errors and ambiguous outcomes. [Methodology and measured results](docs/BENCHMARKS.md) include the raw results file.
+
+| Archive | Bytes | SHA-256 |
+| --- | ---: | --- |
+| logmantle-v0.1.0-rc.1-darwin-arm64.tar.gz | 6,436,368 | `a3a81f9cb133d9e9e0d44c9b8310489e393d443599ea25c247dcb7965593530b` |
+| logmantle-v0.1.0-rc.1-linux-amd64.tar.gz | 6,823,515 | `bdf7748cb739d3ffa9ff33285d8c62aa81e0d48609d8b981389835b17d702f6a` |
+
+M8 hosted acceptance requires the Linux native tests, Compose demonstration and archive verification on the candidate commit.

@@ -29,7 +29,7 @@ Development verification targets the installed Go 1.27.4 toolchain on Darwin arm
 | Simulator messages in flight | 1,024 | Bounds modeled duplication and delay |
 | Simulator transitions per run | 20,000 | Bounds verification work |
 
-The M0 parser enforces the configuration limit. Remaining limits apply when the corresponding owner becomes executable.
+These bounds apply at the configuration, storage, consensus, transport and simulation boundaries.
 
 ## Segmented log version 1
 

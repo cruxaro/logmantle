@@ -28,6 +28,7 @@ fuzz:
 	go test ./internal/storage -run '^$$' -fuzz '^FuzzDecodeRecord$$' -fuzztime $(FUZZ_TIME) -parallel 2
 	go test ./internal/consensus -run '^$$' -fuzz '^FuzzDecodeAppend$$' -fuzztime $(FUZZ_TIME) -parallel 2
 	go test ./internal/consensus -run '^$$' -fuzz '^FuzzDecodeMutation$$' -fuzztime $(FUZZ_TIME) -parallel 2
+	go test ./internal/peer -run '^$$' -fuzz '^FuzzPeerFraming$$' -fuzztime $(FUZZ_TIME) -parallel 2
 
 coverage:
 	go test -coverpkg=./... -coverprofile=coverage.out ./...
@@ -58,3 +59,21 @@ DEMO_STATE ?= .logmantle-demo-verify
 .PHONY: demo-verify
 demo-verify:
 	go run ./tools/demo -state "$(DEMO_STATE)" verify
+
+BENCH_STORAGE ?= native temporary directory
+DIST ?= dist
+TARGET ?= $(shell go env GOOS)/$(shell go env GOARCH)
+.PHONY: benchmark release-candidate release-verify release-audit
+
+benchmark:
+	go build -o bin/logmantle ./cmd/logmantle
+	go run ./tools/benchmark -binary bin/logmantle -storage "$(BENCH_STORAGE)"
+
+release-candidate:
+	go run ./tools/release -out "$(DIST)" -target "$(TARGET)" build
+
+release-verify:
+	go run ./tools/release -out "$(DIST)" -target "$(TARGET)" verify
+
+release-audit:
+	python3 scripts/audit-history.py
