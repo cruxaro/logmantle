@@ -12,4 +12,4 @@
 | M7 Deployment demonstration | M6 | Provide a reproducible three-node Docker Compose demonstration. Verify restart, failure and quorum restoration with authenticated peers. |
 | M8 Release verification | M7 | Repeat the complete acceptance suite, document support and limitations, and prepare v0.1.0 for independent release review. |
 
-M0 through M3 are authorized for the current batch. The ordering and gates for M4 through M8 are planned checkpoints for later review.
+M0 through M3 are verified at the Batch 2 baseline. Batch 2 authorizes M4 through M6. M7 and M8 remain deferred.

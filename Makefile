@@ -36,3 +36,14 @@ coverage:
 simulation:
 	go build -o bin/logmantle ./cmd/logmantle
 	bin/logmantle sim --scenario all --seed 42
+
+.PHONY: protocol protocol-check integration
+
+protocol:
+	sh scripts/protocol.sh generate
+
+protocol-check:
+	sh scripts/protocol.sh check
+
+integration:
+	go test -count=1 -run 'Test(Network|Process|AuthenticatedPeer|OutboundBackpressure|MissingStorage)' ./internal/nodehost ./internal/peer ./cmd/logmantle

@@ -20,6 +20,7 @@ const (
 var (
 	ErrStopped  = errors.New("node stopped")
 	ErrSnapshot = errors.New("Raft snapshots are unsupported")
+	ErrDelivery = errors.New("recoverable peer delivery failure")
 	ErrPeer     = errors.New("invalid Raft peer message")
 )
 
@@ -29,7 +30,7 @@ type Packet struct {
 }
 
 // Transport queues immutable packets. It must not reenter a node from Send.
-// Network delay or loss is delivery behavior and does not require a Send error.
+// ErrDelivery denotes a dropped packet. Other errors are internal failures.
 type Transport interface {
 	Send(Packet) error
 }
@@ -42,10 +43,11 @@ const (
 )
 
 type Options struct {
-	Identity  config.Config
-	FS        storage.FS
-	Transport Transport
-	Logger    raft.Logger
+	Identity        config.Config
+	RequireExisting bool
+	FS              storage.FS
+	Transport       Transport
+	Logger          raft.Logger
 	// Boundary is called at crash-injection points by the owning host.
 	// A returned error stops Ready handling without advancing RawNode.
 	Boundary func(Phase, Status) error
@@ -68,22 +70,27 @@ type Event struct {
 // Node is single-owner. The host serializes Tick, Step, client calls and Drain.
 // Ticket channels are receive-only and may be waited on from other goroutines.
 type Node struct {
-	raw           *raft.RawNode
-	disk          *storage.Store
-	view          *raftStorage
-	options       Options
-	applied       uint64
-	events        []Event
-	operations    map[uint64]*operation
-	sequence, now uint64
-	stopped       error
+	raw                        *raft.RawNode
+	disk                       *storage.Store
+	view                       *raftStorage
+	options                    Options
+	applied                    uint64
+	events                     []Event
+	operations                 map[uint64]*operation
+	sequence, now              uint64
+	stopped                    error
+	queuedEntries, queuedBytes int
 }
 
 func Open(dir string, opts Options) (*Node, error) {
 	if opts.Transport == nil {
 		return nil, errors.New("consensus requires a message transport")
 	}
-	disk, err := storage.Open(dir, storage.Options{FS: opts.FS, Identity: opts.Identity})
+	openStorage := storage.Open
+	if opts.RequireExisting {
+		openStorage = storage.OpenExisting
+	}
+	disk, err := openStorage(dir, storage.Options{FS: opts.FS, Identity: opts.Identity})
 	if err != nil {
 		return nil, err
 	}
@@ -158,33 +165,17 @@ func (n *Node) Step(packet Packet) error {
 	if err := n.health(); err != nil {
 		return err
 	}
+	if err := ValidatePacket(packet, n.options.Identity); err != nil {
+		if errors.Is(err, ErrSnapshot) {
+			return n.stop(err)
+		}
+		return err
+	}
 	m := packet.Message
-	id := n.options.Identity.NodeID
-	if packet.ClusterID != n.options.Identity.ClusterID || m.To != id || !voter(m.From) || m.From == id {
-		return ErrPeer
-	}
-	if m.Type == raftpb.MsgSnap || m.Snapshot != nil {
-		return n.stop(ErrSnapshot)
-	}
-	switch m.Type {
-	case raftpb.MsgApp, raftpb.MsgAppResp, raftpb.MsgVote, raftpb.MsgVoteResp, raftpb.MsgPreVote, raftpb.MsgPreVoteResp,
-		raftpb.MsgHeartbeat, raftpb.MsgHeartbeatResp:
-	default:
-		return fmt.Errorf("%w: unsupported message %s", ErrPeer, m.Type)
-	}
-	if m.Term == 0 || m.Term >= math.MaxUint64-1 || m.Index > limits.Entries || m.Commit > limits.Entries ||
-		len(m.Entries) > limits.Entries || len(m.Responses) != 0 || m.Size() > limits.MessageBytes {
-		return fmt.Errorf("%w: message exceeds bounds", ErrPeer)
-	}
-	if m.Type == raftpb.MsgApp {
-		for i, e := range m.Entries {
-			if e.Index != m.Index+uint64(i)+1 || e.Index > limits.Entries || e.Term == 0 || e.Term > m.Term ||
-				len(e.Data) > limits.PayloadBytes {
-				return fmt.Errorf("%w: invalid append entry", ErrPeer)
-			}
-			if err := validateEntry(e, n.options.Identity.ClusterID); err != nil {
-				return fmt.Errorf("%w: %w", ErrPeer, err)
-			}
+	if m.Type == raftpb.MsgHeartbeat && m.Term >= n.raw.BasicStatus().Term {
+		last, _ := n.view.LastIndex()
+		if m.Commit > last {
+			return fmt.Errorf("%w: heartbeat commit exceeds local log", ErrPeer)
 		}
 	}
 	if err := n.raw.Step(m); err != nil {
@@ -232,4 +223,50 @@ func (n *Node) health() error {
 		return n.stop(ErrSnapshot)
 	}
 	return nil
+}
+
+// ValidatePacket checks the static wire contract before the owner steps Raft.
+func ValidatePacket(packet Packet, identity config.Config) error {
+	m := packet.Message
+	id := identity.NodeID
+	if packet.ClusterID != identity.ClusterID || m.To != id || !voter(m.From) || m.From == id {
+		return ErrPeer
+	}
+	if m.Type == raftpb.MsgSnap || m.Snapshot != nil {
+		return ErrSnapshot
+	}
+	switch m.Type {
+	case raftpb.MsgApp, raftpb.MsgAppResp, raftpb.MsgVote, raftpb.MsgVoteResp, raftpb.MsgPreVote, raftpb.MsgPreVoteResp,
+		raftpb.MsgHeartbeat, raftpb.MsgHeartbeatResp:
+	default:
+		return fmt.Errorf("%w: unsupported message %s", ErrPeer, m.Type)
+	}
+	if m.Term == 0 || m.Term >= math.MaxUint64-1 || m.Index > limits.Entries || m.Commit > limits.Entries ||
+		m.LogTerm > m.Term || m.RejectHint > limits.Entries || len(m.Context) > 16 ||
+		len(m.Entries) > limits.Entries || len(m.Responses) != 0 || m.Size() > limits.MessageBytes {
+		return fmt.Errorf("%w: message exceeds bounds", ErrPeer)
+	}
+	if m.Type != raftpb.MsgApp && len(m.Entries) != 0 {
+		return ErrPeer
+	}
+	if m.Type == raftpb.MsgApp {
+		prior := m.LogTerm
+		for i, e := range m.Entries {
+			if e.Index != m.Index+uint64(i)+1 || e.Index > limits.Entries || e.Term == 0 || e.Term < prior || e.Term > m.Term ||
+				len(e.Data) > limits.PayloadBytes {
+				return fmt.Errorf("%w: invalid append entry", ErrPeer)
+			}
+			prior = e.Term
+			if err := validateEntry(e, identity.ClusterID); err != nil {
+				return fmt.Errorf("%w: %w", ErrPeer, err)
+			}
+		}
+	}
+	return nil
+}
+
+func (n *Node) ReportUnreachable(id uint64) {
+	if n.stopped == nil && voter(id) && id != n.options.Identity.NodeID {
+		n.raw.ReportUnreachable(id)
+	}
 }

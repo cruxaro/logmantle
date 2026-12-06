@@ -59,6 +59,17 @@ type Report struct {
 }
 
 func Open(dir string, options Options) (*Store, error) {
+	return open(dir, options, false)
+}
+
+// OpenExisting requires a published nonempty log before recovery makes any
+// changes. A missing directory or empty manifest cannot bootstrap a voter.
+func OpenExisting(dir string, options Options) (*Store, error) {
+	return open(dir, options, true)
+}
+
+func open(dir string, options Options, existing bool) (*Store, error) {
+	options.Identity = options.Identity.Identity()
 	if err := options.Identity.Validate(); err != nil {
 		return nil, err
 	}
@@ -66,16 +77,18 @@ func Open(dir string, options Options) (*Store, error) {
 		return nil, fmt.Errorf("%w: invalid segment size", ErrLimit)
 	}
 	s := newStore(dir, options.FS)
-	created := s.fs.Mkdir(s.dir, 0700)
-	if created != nil && !errors.Is(created, fs.ErrExist) {
-		return nil, fmt.Errorf("create storage directory: %w", created)
-	}
-	// An existing directory may be the result of an interrupted initialization.
-	if err := s.syncDirectory(filepath.Dir(s.dir)); err != nil {
-		return nil, err
+	if !existing {
+		created := s.fs.Mkdir(s.dir, 0700)
+		if created != nil && !errors.Is(created, fs.ErrExist) {
+			return nil, fmt.Errorf("create storage directory: %w", created)
+		}
+		// An existing directory may be the result of interrupted initialization.
+		if err := s.syncDirectory(filepath.Dir(s.dir)); err != nil {
+			return nil, err
+		}
 	}
 	m, files, err := s.loadManifest()
-	if errors.Is(err, fs.ErrNotExist) && files != nil {
+	if !existing && errors.Is(err, fs.ErrNotExist) && files != nil {
 		if len(files) != 0 && (len(files) != 1 || files[0].Name() != stageName) {
 			return nil, fmt.Errorf("%w: manifest missing from nonempty directory", ErrCorrupt)
 		}
@@ -94,6 +107,9 @@ func Open(dir string, options Options) (*Store, error) {
 	}
 	if err != nil {
 		return nil, err
+	}
+	if existing && m.last() == 0 {
+		return nil, errors.New("existing log is empty")
 	}
 	if m.identity != options.Identity || options.SegmentBytes != 0 && options.SegmentBytes != m.segmentBytes {
 		return nil, errors.New("storage identity or segment limit does not match the requested configuration")
@@ -329,4 +345,19 @@ func (s *Store) removeFiles(names []string) error {
 		}
 	}
 	return s.syncDirectory(s.dir)
+}
+
+type Usage struct {
+	Bytes, Segments int
+	Entries         uint64
+}
+
+func (s *Store) Usage() Usage {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	u := Usage{Segments: len(s.m.segments), Entries: s.m.last()}
+	for _, segment := range s.m.segments {
+		u.Bytes += segment.size
+	}
+	return u
 }

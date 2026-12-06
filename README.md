@@ -1,6 +1,6 @@
 # Logmantle
 
-Logmantle is a Go engine for one replicated event log. It integrates a durable segmented Raft log with static three-node consensus, restart replay, ordered internal appends and quorum-confirmed reads. The development CLI validates TOML configuration, inspects stopped-node storage and runs deterministic fault scenarios. The replicated engine is available through an internal host interface.
+Logmantle is a Go engine for one replicated event log. It integrates a durable segmented Raft log with static three-node consensus, restart replay, ordered internal appends and quorum-confirmed reads. The development CLI validates TOML configuration, inspects stopped-node storage and runs deterministic fault scenarios. Three initialized node processes can replicate through an authenticated gRPC peer transport.
 
 ```sh
 make smoke
@@ -13,6 +13,8 @@ make verify fuzz coverage simulation
 ```
 
 Use `bin/logmantle sim --help` for the scenario list. The JSON report includes operation history, a normalized trace and a reproduction command on failure. Simulation exits nonzero for invariant violations or inconclusive history checking.
+
+Run `bin/logmantle node init --file examples/node1.toml` once for a new voter, then `bin/logmantle node run --file examples/node1.toml`. Create the parent data directory before initialization. Use a distinct configuration, data directory and peer certificate for each node ID. Use the peer DNS SAN and TLS usages specified in SPEC.md. Store private keys outside version control. Normal startup requires the original published voter state.
 
 Go 1.27.4 is the development baseline. See [SPEC.md](SPEC.md) for guarantee boundaries, [PLANS.md](PLANS.md) for milestone gates, [INVARIANTS.md](INVARIANTS.md) for the test mapping and [PROGRESS.md](PROGRESS.md) for verification evidence.
 

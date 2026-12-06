@@ -50,3 +50,20 @@ Implemented the 18 deterministic scenarios, durable transition checks, replay tr
 M0 through M3 passed on local Darwin arm64 and in hosted Linux verification. The private remote uses main. The M3 hosted run completed the bounded test, race, fuzz, coverage and CLI simulation suite. GitHub reported that the checkout and setup-go actions declare Node.js 20 and ran them on Node.js 24. The verification job passed.
 
 The review baseline is the M3 implementation commit recorded above, followed by this documentation checkpoint. M4 through M8 remain deferred. No milestone gate is blocked.
+
+## Batch 2
+
+Local main, remote main and hosted run 47697981201 were verified at baseline 498f8174769f9ef256b4be596cffaaa9e0143e93 before editing. GitHub verified the repository is private. Context7 MCP was unavailable. The pinned package documentation and module source were used for gRPC and Raft behavior.
+
+### M4. PASS locally
+
+Implemented TLS 1.3 peer authentication, bounded gRPC framing and queues, single-owner node hosting, exclusive directory locks, explicit initialization and conservative mutation capacity admission. Pinned gRPC-Go v1.85.0, protobuf v1.36.12, protoc 36.2, protoc-gen-go v1.36.12 and protoc-gen-go-grpc v1.6.2. Protobuf runtime was upgraded to the version used by the generated bindings. Raft remained at v3.6.0.
+
+With GOMODCACHE=/tmp/logmantle-mod, GOCACHE=/tmp/logmantle-build and LOGMANTLE_PROTOC=/tmp/logmantle-batch2-tools/bin/protoc, the following exited 0:
+
+- `go test -count=3 -run 'Test(Network|Process|AuthenticatedPeer|OutboundBackpressure|MissingStorage)' ./internal/nodehost ./internal/peer ./cmd/logmantle` repeated the socket and process suite three times.
+- `make verify smoke fuzz coverage simulation protocol-check integration` passed vet, races, builds, module verification, all 18 original simulation scenarios and reproducible binding generation. Coverage was 85.9%. Both fuzz targets ran for five seconds, with 147,410 record and 140,590 append executions.
+- `go test -count=1 -json ./...` passed 37 top-level tests or seed checks and 244 subtests.
+- `git diff --cached --check` found no issues.
+
+Local networking tests required the loopback capability outside the default workspace sandbox. Hosted verification is tracked separately.

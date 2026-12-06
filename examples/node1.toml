@@ -1,0 +1,27 @@
+cluster_id = "logmantle-dev"
+node_id = 1
+
+[runtime]
+data_dir = "data/node1"
+peer_listen = "127.0.0.1:7801"
+tick_ms = 100
+peer_timeout_ms = 500
+peer_queue = 16
+peer_connections = 8
+
+[runtime.peer_tls]
+ca = "certs/peer-ca.pem"
+cert = "certs/node1-peer.pem"
+key = "certs/node1-peer-key.pem"
+
+[[runtime.peers]]
+id = 1
+address = "127.0.0.1:7801"
+
+[[runtime.peers]]
+id = 2
+address = "127.0.0.1:7802"
+
+[[runtime.peers]]
+id = 3
+address = "127.0.0.1:7803"

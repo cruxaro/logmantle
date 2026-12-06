@@ -13,8 +13,9 @@ import (
 )
 
 type Config struct {
-	ClusterID string `toml:"cluster_id"`
-	NodeID    uint64 `toml:"node_id"`
+	ClusterID string   `toml:"cluster_id"`
+	NodeID    uint64   `toml:"node_id"`
+	Runtime   *Runtime `toml:"runtime"`
 }
 
 func ValidClusterID(id string) bool {
@@ -51,7 +52,14 @@ func Decode(r io.Reader) (Config, error) {
 	if err := toml.NewDecoder(bytes.NewReader(data)).DisallowUnknownFields().Decode(&c); err != nil {
 		return c, fmt.Errorf("decode TOML: %w", err)
 	}
-	return c, c.Validate()
+	if err := c.Validate(); err != nil {
+		return c, err
+	}
+	if c.Runtime != nil {
+		_, err := c.Node()
+		return c, err
+	}
+	return c, nil
 }
 
 func Load(path string) (Config, error) {

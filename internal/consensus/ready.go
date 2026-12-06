@@ -19,6 +19,7 @@ func (n *Node) Drain() error {
 		}
 		n.reconcileLeadership()
 		if !n.raw.HasReady() {
+			n.queuedEntries, n.queuedBytes = 0, 0
 			return nil
 		}
 		if i == maxReadyBatches {
@@ -55,7 +56,7 @@ func (n *Node) handleReady(batch raft.Ready) error {
 			return errors.New("outbound message exceeds Raft bounds")
 		}
 		packet := Packet{ClusterID: n.options.Identity.ClusterID, Message: message}
-		if err := n.options.Transport.Send(packet); err != nil {
+		if err := n.options.Transport.Send(packet); err != nil && !errors.Is(err, ErrDelivery) {
 			return fmt.Errorf("release durable Raft message: %w", err)
 		}
 	}

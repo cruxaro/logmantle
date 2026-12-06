@@ -1,0 +1,17 @@
+syntax = "proto3";
+package logmantle.peer.v1;
+option go_package = "github.com/orivstelq/logmantle/internal/wire";
+
+service Peer {
+  // Deliver admits a message to the receiver's owner queue.
+  rpc Deliver(PeerMessage) returns (PeerAccepted);
+}
+
+message PeerMessage {
+  string cluster_id = 1;
+  uint64 sender_id = 2;
+  uint64 destination_id = 3;
+  bytes raft_message = 4;
+}
+
+message PeerAccepted {}

@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/orivstelq/logmantle/internal/config"
 	"github.com/orivstelq/logmantle/internal/storage"
@@ -50,12 +53,14 @@ func command() *cobra.Command {
 			return err
 		},
 	})
-	root.AddCommand(store, simulationCommand())
+	root.AddCommand(store, simulationCommand(), nodeCommand())
 	return root
 }
 
 func main() {
-	if err := command().Execute(); err != nil {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if err := command().ExecuteContext(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

@@ -51,9 +51,25 @@ func (n *Node) Append(payload string, deadline uint64) (Ticket, error) {
 		return Ticket{}, err
 	}
 	command := appendCommand{node: n.options.Identity.NodeID, request: n.sequence, payload: payload}
-	if err := n.raw.Propose(command.encode()); err != nil {
+	return n.propose(op, command.encode())
+}
+
+func (n *Node) propose(op *operation, data []byte) (Ticket, error) {
+	usage := n.disk.Usage()
+	// An entry can rotate a segment. Leave room for election entries even
+	// when client mutations have reached their admission ceiling.
+	const reserveEntries, reserveSegments, reserveBytes = 128, 16, 64 << 10
+	size := len(data) + 32
+	if usage.Entries+uint64(n.queuedEntries)+1 > limits.Entries-reserveEntries ||
+		usage.Segments+n.queuedEntries+1 > limits.Segments-reserveSegments ||
+		usage.Bytes+n.queuedBytes+size > limits.StorageBytes-reserveBytes {
+		return Ticket{}, fmt.Errorf("%w: Raft log mutation capacity", ErrCapacity)
+	}
+	if err := n.raw.Propose(data); err != nil {
 		return Ticket{}, fmt.Errorf("propose append: %w", err)
 	}
+	n.queuedEntries++
+	n.queuedBytes += size
 	return n.track(op), nil
 }
 
@@ -181,3 +197,6 @@ func (n *Node) resolve() {
 		delete(n.operations, id)
 	}
 }
+
+// Tracking reports whether the owner still holds a slot for a ticket.
+func (n *Node) Tracking(id uint64) bool { return n.operations[id] != nil }

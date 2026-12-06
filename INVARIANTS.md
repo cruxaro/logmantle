@@ -13,6 +13,9 @@
 | INV-09 | Reject oversized inputs before unbounded allocation or queue growth. | Config covered by TestDecode/max_bytes and TestDecode/oversized. Storage covered by TestStoreBounds and TestRecoveryRejectsCorruption. Client bounds covered by TestOperationBoundsAndCancellation and TestAppendCommandBoundary. |
 | INV-10 | Equivalent simulator inputs yield equivalent normalized results. | Verified by TestNormalizedReplay and TestBoundedFailureReport. |
 | INV-11 | Observed operation histories admit a legal sequential ordering, with optional effects for ambiguous appends. | Verified by TestHistoryModel, TestHistoryBoundsAreInconclusive, TestRegressionScenarios and TestGeneratedSeeds. |
+| INV-12 | Only the authenticated voter for the configured cluster can submit peer frames with that voter ID. | TestAuthenticatedPeerFramingAndBackpressure. |
+| INV-13 | The executable acquires exclusive directory ownership and normal startup never bootstraps missing or empty storage. | TestMissingStorageAndDirectoryOwnership and TestProcessElectionAndLockRecovery. |
+| INV-14 | Recoverable peer delivery failures cannot stop healthy consensus owners. | TestOutboundBackpressureIsRecoverable, TestNetworkReplicationLossAndRestoration and TestNetworkPartitions. |
 
 The fault model excludes Byzantine consensus, malicious disk edits with recomputed checksums and undetected hardware failures. See THREAT_MODEL.md.
 
