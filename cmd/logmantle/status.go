@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -8,6 +9,8 @@ import (
 	"time"
 
 	"github.com/orivstelq/logmantle/internal/config"
+	"github.com/orivstelq/logmantle/internal/consensus"
+	"github.com/orivstelq/logmantle/internal/limits"
 	"github.com/spf13/cobra"
 )
 
@@ -45,8 +48,19 @@ func nodeStatusCommand(path *string) *cobra.Command {
 			if len(data) > limit {
 				return errors.New("operator status response exceeds size limit")
 			}
-			_, err = cmd.OutOrStdout().Write(data)
-			return err
+			// A different process can own this unauthenticated loopback port.
+			// Never copy its response bytes or diagnostics to the terminal.
+			var status consensus.Status
+			if json.Unmarshal(data, &status) != nil || status.ID != cfg.NodeID ||
+				status.Term == 0 || status.Leader > 3 || status.IsLeader && status.Leader != status.ID ||
+				status.Applied < 3 || status.Applied > status.Commit || status.Commit > status.Last ||
+				status.Last > limits.Entries || status.Events > status.Applied-3 ||
+				status.Pending < 0 || status.Pending > limits.Operations ||
+				status.StorageBytes < 1 || status.StorageBytes > limits.StorageBytes ||
+				status.StorageSegments < 1 || status.StorageSegments > limits.Segments {
+				return errors.New("invalid operator status for the configured voter")
+			}
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(status)
 		},
 	}
 }

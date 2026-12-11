@@ -87,7 +87,9 @@ func open(dir string, options Options, existing bool) (*Store, error) {
 			return nil, fmt.Errorf("create storage directory: %w", created)
 		}
 		// An existing directory may be the result of interrupted initialization.
-		if err := s.syncDirectory(filepath.Dir(s.dir)); err != nil {
+		// The trusted parent may itself be a symlink (for example /tmp on
+		// macOS). Keep it an ancestor when opening the directory for sync.
+		if err := s.syncDirectory(filepath.Dir(s.dir) + "/."); err != nil {
 			return nil, err
 		}
 	}

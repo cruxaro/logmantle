@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/orivstelq/logmantle/internal/config"
+	"golang.org/x/sys/unix"
 )
 
 const materialLimit = 256 << 10
@@ -36,11 +37,11 @@ func PeerName(cluster string, id uint64) string {
 }
 
 func readMaterial(path string, private bool) ([]byte, error) {
-	info, err := os.Stat(path)
+	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, errors.New("TLS material must be a readable regular file")
 	}
-	f, err := os.Open(path)
+	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -59,48 +60,82 @@ func readMaterial(path string, private bool) ([]byte, error) {
 	return data, err
 }
 
+// pem.Decode can skip malformed blocks and tls.X509KeyPair ignores a private
+// key embedded in the public certificate file. Require every byte outside
+// certificate blocks to be whitespace, including the start of the bundle.
+func certificates(data []byte) ([]*x509.Certificate, error) {
+	var chain []*x509.Certificate
+	for data = bytes.TrimSpace(data); len(data) != 0; data = bytes.TrimSpace(data) {
+		if len(chain) == 16 || !bytes.HasPrefix(data, []byte("-----BEGIN CERTIFICATE-----")) {
+			return nil, errors.New("expected a chain of at most 16 PEM certificates")
+		}
+		block, rest := pem.Decode(data)
+		if block == nil || block.Type != "CERTIFICATE" || len(block.Headers) != 0 ||
+			bytes.Count(data[:len(data)-len(rest)], []byte("-----BEGIN ")) != 1 {
+			return nil, errors.New("invalid PEM certificate block")
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return nil, fmt.Errorf("parse TLS certificate: %w", err)
+		}
+		chain = append(chain, cert)
+		data = rest
+	}
+	if len(chain) == 0 {
+		return nil, errors.New("empty TLS certificate bundle")
+	}
+	return chain, nil
+}
+
 func Load(files config.TLSFiles) (Material, error) {
 	var m Material
 	ca, err := readMaterial(files.CA, false)
 	if err != nil {
 		return m, fmt.Errorf("read TLS roots: %w", err)
 	}
+	roots, err := certificates(ca)
+	if err != nil {
+		return m, fmt.Errorf("invalid TLS authority bundle: %w", err)
+	}
 	m.Roots = x509.NewCertPool()
 	m.authorityKeys = map[[32]byte]bool{}
-	for ca = bytes.TrimSpace(ca); len(ca) != 0; ca = bytes.TrimSpace(ca) {
-		block, rest := pem.Decode(ca)
-		if block == nil || block.Type != "CERTIFICATE" {
-			return m, errors.New("invalid TLS authority bundle")
-		}
-		root, err := x509.ParseCertificate(block.Bytes)
-		if err != nil || !root.IsCA || len(m.authorityKeys) >= 16 {
+	for _, root := range roots {
+		if !root.IsCA {
 			return m, errors.New("invalid TLS certificate authority")
 		}
 		m.authorityKeys[sha256.Sum256(root.RawSubjectPublicKeyInfo)] = true
 		m.Roots.AddCert(root)
-		ca = rest
-	}
-	if len(m.authorityKeys) == 0 {
-		return m, errors.New("empty TLS authority bundle")
 	}
 	cert, err := readMaterial(files.Cert, false)
 	if err != nil {
 		return m, fmt.Errorf("read TLS certificate: %w", err)
 	}
+	chain, err := certificates(cert)
+	if err != nil {
+		return m, fmt.Errorf("invalid TLS certificate chain: %w", err)
+	}
 	key, err := readMaterial(files.Key, true)
 	if err != nil {
 		return m, fmt.Errorf("read TLS private key: %w", err)
 	}
-	pair, err := tls.X509KeyPair(cert, key)
+	// Restrict the key input too. X509KeyPair otherwise skips unrelated
+	// PEM blocks and can include their arbitrary type names in diagnostics.
+	key = bytes.TrimSpace(key)
+	block, rest := pem.Decode(key)
+	if block == nil || len(rest) != 0 || len(block.Headers) != 0 ||
+		(block.Type != "PRIVATE KEY" && block.Type != "RSA PRIVATE KEY" && block.Type != "EC PRIVATE KEY") ||
+		!bytes.HasPrefix(key, []byte("-----BEGIN "+block.Type+"-----")) ||
+		bytes.Count(key, []byte("-----BEGIN ")) != 1 {
+		return m, errors.New("expected a single unencrypted PEM private key")
+	}
+	pair, err := tls.X509KeyPair(bytes.TrimSpace(cert), key)
 	if err != nil {
 		return m, fmt.Errorf("load TLS key pair: %w", err)
 	}
-	if pair.Leaf == nil {
-		pair.Leaf, err = x509.ParseCertificate(pair.Certificate[0])
-		if err != nil {
-			return m, err
-		}
+	if len(pair.Certificate) != len(chain) {
+		return m, errors.New("inconsistent TLS certificate chain")
 	}
+	pair.Leaf = chain[0]
 	m.Certificate = pair
 	return m, nil
 }
