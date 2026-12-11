@@ -36,7 +36,7 @@ jobs:
       - run: make release-audit release-build release-verify
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: logmantle-v0.1.0-linux-amd64
-          path: dist/logmantle-v0.1.0-linux-amd64.tar.gz*
+          name: logmantle-v0.2.0-linux-amd64
+          path: dist/logmantle-v0.2.0-linux-amd64.tar.gz*
           if-no-files-found: error
           retention-days: 14

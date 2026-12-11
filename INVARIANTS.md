@@ -56,3 +56,11 @@ The Compose acceptance command `make demo-verify` exercises INV-01 through INV-0
 | INV-13, INV-18, INV-19 | Startup locks the original directory and requires existing published state. Readiness checks quorum, while operator status uses the atomic owner snapshot. Shutdown bounds client and peer cleanup. Independent process tests cover shutdown with outstanding work and missing or duplicate ownership. |
 
 A timeout after possible mutation admission leaves an ambiguous result. Deterministic campaigns and modeled power loss exercise the listed invariants within the declared failure model.
+
+| Additional invariant | Boundary and executable evidence |
+| --- | --- |
+| A healthy node can apply a committed suffix larger than 128 batches without losing its original order. | TestElectionCommitsLongUnappliedSuffix restores 130 large prior-term entries, elects and checks all voters. TestLeaderRejectsImpossibleSuccessfulAppendResponse rejects a peer claiming an index beyond the leader log. |
+| Backup cannot silently choose a lagging voter or erase unresolved entries. | TestMigrateAndElect and TestRejectUnresolvedOrDivergentVoter require simultaneous ownership, a common committed prefix, three distinct IDs and intact tails. |
+| Restore exposes only a complete group and preserves receipt, checkpoint and event semantics across identities. | TestInterruptedInstall fails the second voter in the production restore path. TestConcurrentRestorePublishesOnce races two complete installations. TestMigrateAndElect elects, reads, retries and appends using the restored group. |
+| Integrity and semantic validity are separate checks. | TestImageRejectMalformedFrames, FuzzDecodeImage and TestRejectInvalidCommittedCommandWithValidChecksums exercise structural damage, wrong lengths and correctly checksummed invalid commands. |
+| No application-level resend follows a lost acknowledgement. | TestThreeVoterClientRecovery drops a committed response, exercises failover, and checks the original offset after an explicit identical retry. |

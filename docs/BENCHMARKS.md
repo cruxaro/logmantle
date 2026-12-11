@@ -1,5 +1,25 @@
 # Candidate benchmarks
 
+## December 11 offline recovery development build
+
+Paired runs used the released v0.1.0 executable and the x/net-fixed v0.2.0 development executable. Both used the same machine, three processes, TCP loopback, mTLS, APFS and synchronous durable acknowledgement. The Go benchmark driver was 1.27.5. Each cell uses 128 operations per workload. One full run per binary provides no estimate of run-to-run variance. Build and test activity overlapped portions of the development run. Do not infer a causal speed change from these observations. The Go process storage microbenchmarks run in the driver and are distinct from the per-binary cluster comparisons.
+
+| Event bytes | Producers | Append/s, old / new | Append p99 ms, old / new | Eight-record fetch pages/s, old / new |
+| ---: | ---: | ---: | ---: | ---: |
+| 128 | 1 | 19.8 / 18.0 | 65.6 / 84.0 | 2956 / 2597 |
+| 128 | 4 | 20.5 / 17.8 | 273.7 / 366.0 | 2843 / 1724 |
+| 1024 | 1 | 18.2 / 12.6 | 73.1 / 100.7 | 2642 / 2206 |
+| 1024 | 4 | 21.9 / 20.6 | 248.0 / 262.1 | 2022 / 3196 |
+| 16384 | 1 | 18.3 / 10.1 | 67.1 / 177.9 | 1599 / 1677 |
+| 16384 | 4 | 12.8 / 19.3 | 378.9 / 331.2 | 1459 / 1842 |
+
+Both cluster runs finished all 3,840 RPC samples with zero errors or ambiguous outcomes. Single-producer append slowed most at 16 KiB, while four-producer performance at the same size improved. These are local observations under variable scheduling. [Original run](benchmarks/v0.1.0-comparison-darwin-arm64.json) and [development run](benchmarks/v0.2.0-development-darwin-arm64.json) include p50, p95, p99, throughput, sampled aggregate RSS, failover, reopen and client-visible error counts. The current candidate retains the same synchronous I/O policy.
+
+The follower isolation regression measures a lag of three entries after three committed appends. Status returns to zero after reconnection. Run go test -run TestFollowerLagTracksIsolationAndCatchUp ./internal/consensus.
+
+## Earlier v0.1.0 candidate
+
+
 The measured target is the extracted Darwin arm64 v0.1.0-rc.1 executable. Measurements ran on an Apple M2 Mac with eight CPUs and 8 GiB RAM, macOS 27.2.1, Go 1.27.4 and disposable directories on the internal APFS system volume. Cluster measurements ran three native processes with independent data directories and authenticated gRPC over TCP loopback. The log retained its normal synchronous publication and acknowledgement rules.
 
 ## Reproduce

@@ -1,6 +1,6 @@
 # Three-node Compose demonstration
 
-Run these commands from the repository root with Go 1.27.4, a local Linux Docker engine and Docker Compose. Docker Desktop on Darwin can supply the Linux engine. The build pins the Go and Alpine image indexes. This demonstration uses a dedicated IPv4 bridge and literal node addresses. The default subnet is 172.30.247.0/24. Choose another unused private /24 with the `-subnet` flag when creating the state directory. Choose three free consecutive host ports with `-base-port` if ports 17851 through 17853 are occupied.
+Run these commands from the repository root with Go 1.27.5, a local Linux Docker engine and Docker Compose. Docker Desktop on Darwin can supply the Linux engine. The build pins the Go and Alpine image indexes. This demonstration uses a dedicated IPv4 bridge and literal node addresses. The default subnet is 172.30.247.0/24. Choose another unused private /24 with the `-subnet` flag when creating the state directory. Choose three free consecutive host ports with `-base-port` if ports 17851 through 17853 are occupied.
 
 ## First run
 

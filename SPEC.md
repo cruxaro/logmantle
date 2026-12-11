@@ -92,3 +92,11 @@ SIGINT and SIGTERM stop the owner. Admission closes, outstanding operations rece
 ## Compose demonstration
 
 The Compose project uses three static-IP voters on a dedicated bridge, with one independent data volume and one read-only runtime credential volume per voter. Applications use the published loopback stream ports. Operator listeners remain inside the container loopback boundary. Runtime containers run as UID and GID 10001 with capabilities dropped. The one-off volume provisioning step is separate from Logmantle initialization and normal startup. See docs/COMPOSE.md for commands and certificate lifetime.
+
+## Offline migration and public client
+
+An offline migration MUST obtain ownership of all three voter directories simultaneously. It MUST require distinct fixed voter IDs, the same source cluster, no incomplete or uncommitted tail, and identical committed entries. An LMS1 image stores the canonical committed prefix including configuration, term, index and original command bytes. Verify MUST check the envelope, count, record framing, checksum, contiguous indexes, term ordering and supported command schema before reporting event high-water. A valid backup is a point in time. Events accepted after backup are outside that point.
+
+Restore MUST require a separately trusted digest, a different valid cluster ID and an absent destination under a trusted parent. Regenerate the three bootstrap contexts, retain subsequent commands, reset the vote, reconstruct and read back all three durable voter stores, then sync and exclusively publish the complete group. Installation is offline only. Fresh credentials and routing isolation are operator responsibilities.
+
+The public Go client connects to one named voter, verifies stream TLS identity and requires deadlines. It MUST distinguish ambiguous mutations from known rejections. A leader hint can be stale. No client method advances a producer sequence or retries an ambiguous mutation on behalf of the caller. See docs/GO-CLIENT.md.

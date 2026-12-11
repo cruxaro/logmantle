@@ -154,3 +154,7 @@ The release starts from the independently verified v0.1.0-rc.1 checkpoint at `e6
 | --- | ---: | --- |
 | logmantle-v0.1.0-darwin-arm64.tar.gz | 6,436,767 | `2443bff5f8bacbf5c9c1f2be346e1f246c2364f6cef54353ffb549073b26eeaf` |
 | logmantle-v0.1.0-linux-amd64.tar.gz | 6,824,046 | `2588e426cc4b39bb9b4c635d4667ae4bb86ec10b29ffd07fff5c7e7e1def8f9a` |
+
+## Offline recovery candidate
+
+The new recovery suite elects a restored group and verifies a binary payload, a consumer checkpoint, the original duplicate receipt and a subsequent append. It checks corruption, rechecksummed invalid commands, concurrent publication, a partial second voter, and refusal to overwrite. The consensus regression reconstructs a legal multi-term suffix of 130 large events and tests ordered application after election. Files, PEM input and operator response validation have targeted regressions. The public Go client and runnable consumer have real three-voter mTLS tests. See INVARIANTS.md for entry points. The Go runtime pin is 1.27.5, with x/net v0.64.0 for GO-2026-7051 and GO-2026-7052. Candidate verification is separate from published v0.1.0 evidence.

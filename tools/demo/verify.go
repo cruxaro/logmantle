@@ -337,7 +337,7 @@ func (p *project) verifyImage(ctx context.Context) error {
 	}
 	fmt.Println("Verified image", image)
 	version, err := command(ctx, 8*time.Second, nil, nil, "run", "--rm", "--network", "none", p.image(), "version")
-	if err != nil || version != "logmantle v0.1.0" {
+	if err != nil || version != "logmantle v0.2.0" {
 		return fmt.Errorf("unexpected release image version %q: %v", version, err)
 	}
 	fmt.Println("Verified release executable version", version)

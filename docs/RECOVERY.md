@@ -31,7 +31,7 @@ Choose a cluster ID never used by another group in this environment. Each new di
 
 1. Assign the three recovered directories to voter IDs 1, 2 and 3 respectively. Copy directories only while stopped. Keep the original group isolated. Issue new peer and stream credentials for the new identity through separate authorities. Preserve the client principal names used for producer receipts and consumer checkpoints. Follow CONFIGURATION.md, included in the native archive and the source repository.
 2. Use the new addresses, identity, credential paths and existing restored data directories in the three runtime configurations. Start with `logmantle node run --file node.toml`. Never initialize a restored voter again.
-3. Confirm election and quorum readiness, fetch the known event, and read the recorded checkpoint with the original principal. A producer whose reply was lost can retry its latest sequence with identical bytes. Compare offsets and the event high-water mark before admitting new writes.
+3. Wait until the new leader's loopback /readyz endpoint returns HTTP 200. Leadership can precede the first current-term commit. Then fetch the known event, and read the recorded checkpoint with the original principal. A producer whose reply was lost can retry its latest sequence with identical bytes. Compare offsets and the event high-water mark before admitting new writes.
 4. Before the new group receives writes, rollback can restart the isolated original cluster and redirect clients there. After the recovered group receives writes, rollback to the original would discard that history. Quiesce and reconcile before any change in direction. Never run both groups as writers for the same dataset.
 
 ## Interrupted operations

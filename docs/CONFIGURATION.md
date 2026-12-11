@@ -27,4 +27,4 @@ The peer and client authorities must use separate keys. TLS key files must be pr
 | Stream server N | `node-N.stream.<namespace>` | Server authentication |
 | Stream principal P | `client-P.stream.<namespace>` | Client authentication |
 
-The principal consists of 1 to 48 lowercase letters, digits or hyphens and cannot end in a hyphen. [Runnable three-voter settings](../examples) illustrate all fields. The [specification](../SPEC.md) defines fixed storage and protocol limits.
+The principal consists of 1 to 48 lowercase letters, digits or hyphens and cannot end in a hyphen. The archive includes node1.toml, node2.toml and node3.toml. In the source tree these files live in examples/. SPEC.md in the source root defines the storage and protocol limits.
