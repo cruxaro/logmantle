@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -26,6 +27,28 @@ func wait(t *testing.T, condition func() bool) {
 		case <-tick.C:
 		}
 	}
+}
+
+func replicationLagSamples(t *testing.T, h *Host) map[string]float64 {
+	t.Helper()
+	families, err := h.metrics.registry.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := make(map[string]float64)
+	for _, f := range families {
+		if f.GetName() != "logmantle_raft_replication_lag_entries" {
+			continue
+		}
+		for _, metric := range f.GetMetric() {
+			labels := metric.GetLabel()
+			if len(labels) != 1 || labels[0].GetName() != "voter" || metric.GetGauge() == nil {
+				t.Fatal("replication lag must be a gauge with the voter label")
+			}
+			result[labels[0].GetValue()] = metric.GetGauge().GetValue()
+		}
+	}
+	return result
 }
 
 func TestNetworkReplicationLossAndRestoration(t *testing.T) {
@@ -89,11 +112,23 @@ func TestNetworkReplicationLossAndRestoration(t *testing.T) {
 	})
 	original := leader
 	offline := leader%3 + 1
+	if samples := replicationLagSamples(t, nodes[offline]); len(samples) != 0 {
+		t.Fatalf("follower published leader-only lag: %v", samples)
+	}
 	stop(offline)
 	appendEvent("degraded", 2)
+	followerLabel := strconv.FormatUint(offline, 10)
+	wait(t, func() bool {
+		samples := replicationLagSamples(t, nodes[leader])
+		return len(samples) == 2 && samples[followerLabel] >= 1
+	})
 	wait(t, func() bool { return nodes[leader].PeerStats().Failures > 0 })
 	start(offline)
-	wait(t, func() bool { return nodes[offline].Status().Events == 2 })
+	wait(t, func() bool {
+		samples := replicationLagSamples(t, nodes[leader])
+		lag, present := samples[followerLabel]
+		return nodes[offline].Status().Events == 2 && present && lag == 0
+	})
 	stop(original)
 	elect()
 	if leader == original {

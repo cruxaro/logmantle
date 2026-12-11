@@ -11,12 +11,10 @@ import (
 	"github.com/orivstelq/logmantle/internal/storage"
 	"go.etcd.io/raft/v3"
 	"go.etcd.io/raft/v3/raftpb"
+	"go.etcd.io/raft/v3/tracker"
 )
 
-const (
-	ElectionTicks   = 10
-	maxReadyBatches = 128
-)
+const ElectionTicks = 10
 
 var (
 	ErrStopped  = errors.New("node stopped")
@@ -55,6 +53,13 @@ type Options struct {
 	Boundary func(Phase, Status) error
 }
 
+// FollowerProgress is the current leader's evidence of replication.
+// Lag counts Raft entries, including no-ops, relative to its durable last
+// index. Match is not the follower's application or commitment boundary.
+type FollowerProgress struct {
+	ID, Match, Lag uint64
+}
+
 type Status struct {
 	MutationCapacity              bool
 	StorageBytes, StorageSegments int
@@ -64,6 +69,7 @@ type Status struct {
 	Events                        uint64
 	Pending                       int
 	Stopped                       bool
+	Followers                     [2]FollowerProgress `json:",omitzero"`
 }
 
 type Event struct {
@@ -176,7 +182,17 @@ func (n *Node) Step(packet Packet) error {
 		return err
 	}
 	m := packet.Message
-	if m.Type == raftpb.MsgHeartbeat && m.Term >= n.raw.BasicStatus().Term {
+	basic := n.raw.BasicStatus()
+	// The owner can only have released entries through the published view.
+	// A fabricated higher match can make RawNode probe beyond the log. Do not
+	// suppress a higher term response that must still fence this leader.
+	if basic.RaftState == raft.StateLeader && m.Type == raftpb.MsgAppResp && !m.Reject && m.Term == basic.Term {
+		last, _ := n.view.LastIndex()
+		if m.Index > last {
+			return fmt.Errorf("%w: append acknowledgment exceeds leader log", ErrPeer)
+		}
+	}
+	if m.Type == raftpb.MsgHeartbeat && m.Term >= basic.Term {
 		last, _ := n.view.LastIndex()
 		if m.Commit > last {
 			return fmt.Errorf("%w: heartbeat commit exceeds local log", ErrPeer)
@@ -193,11 +209,26 @@ func (n *Node) Status() Status {
 	hard := n.disk.HardState()
 	last, _ := n.disk.LastIndex()
 	usage := n.disk.Usage()
-	return Status{
+	status := Status{
 		MutationCapacity: n.hasMutationCapacity(limits.PayloadBytes + 32), ID: basic.ID, Term: basic.Term, Leader: basic.Lead, IsLeader: basic.RaftState == raft.StateLeader && n.stopped == nil,
 		Last: last, StorageBytes: usage.Bytes, StorageSegments: usage.Segments, Commit: hard.Commit, Applied: n.applied, Events: uint64(len(n.stream.events)),
 		Pending: len(n.operations), Stopped: n.stopped != nil,
 	}
+	if status.IsLeader {
+		// Publish values only. HTTP readers must never access RawNode or a
+		// mutable progress map, even as the node changes roles.
+		n.raw.WithProgress(func(id uint64, _ raft.ProgressType, progress tracker.Progress) {
+			if id == status.ID || !voter(id) {
+				return
+			}
+			slot := id - 1
+			if id > status.ID {
+				slot--
+			}
+			status.Followers[slot] = FollowerProgress{ID: id, Match: progress.Match, Lag: last - progress.Match}
+		})
+	}
+	return status
 }
 
 // AppliedEvent is diagnostic state for verification. Read is the operation

@@ -13,7 +13,13 @@ import (
 // Drain finishes each accepted Ready before obtaining the next. It stops at
 // the first failing boundary and never advances an incompletely handled batch.
 func (n *Node) Drain() error {
-	for i := 0; ; i++ {
+	// A single commit can expose a whole previous-term suffix. Application
+	// batches advance a strictly increasing index bounded by limits.Entries.
+	// Bound the remaining work separately so a long replay cannot trip the
+	// guard against a RawNode that repeatedly signals Ready without applying.
+	const maxNonApplyingBatches = 128
+	nonApplying := 0
+	for {
 		if err := n.health(); err != nil {
 			return err
 		}
@@ -22,10 +28,13 @@ func (n *Node) Drain() error {
 			n.queuedEntries, n.queuedBytes = 0, 0
 			return nil
 		}
-		if i == maxReadyBatches {
-			return n.stop(errors.New("too many Ready batches in one turn"))
-		}
 		batch := n.raw.Ready()
+		if len(batch.CommittedEntries) == 0 {
+			nonApplying++
+			if nonApplying > maxNonApplyingBatches {
+				return n.stop(errors.New("too many non-applying Ready batches in one turn"))
+			}
+		}
 		if err := n.handleReady(batch); err != nil {
 			return n.stop(err)
 		}

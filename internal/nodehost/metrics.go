@@ -2,6 +2,7 @@ package nodehost
 
 import (
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/orivstelq/logmantle/internal/consensus"
@@ -42,7 +43,30 @@ func newMetrics() *nodeMetrics {
 	return m
 }
 
+// Collect both followers from one owner snapshot. A follower has no local
+// estimate of replication lag, so it must not export zero-valued samples.
+type replicationLag struct {
+	host *Host
+	desc *prometheus.Desc
+}
+
+func (r replicationLag) Describe(out chan<- *prometheus.Desc) { out <- r.desc }
+
+func (r replicationLag) Collect(out chan<- prometheus.Metric) {
+	s := r.host.Status()
+	if s.IsLeader {
+		for _, peer := range s.Followers {
+			out <- prometheus.MustNewConstMetric(r.desc, prometheus.GaugeValue, float64(peer.Lag), strconv.FormatUint(peer.ID, 10))
+		}
+	}
+}
+
 func (m *nodeMetrics) attach(h *Host) {
+	m.registry.MustRegister(replicationLag{host: h, desc: prometheus.NewDesc(
+		"logmantle_raft_replication_lag_entries",
+		"Leader's durable last index minus each follower's acknowledged match index.",
+		[]string{"voter"}, nil,
+	)})
 	for _, metric := range []struct {
 		name, help string
 		read       func(consensus.Status) float64
