@@ -8,12 +8,13 @@ import (
 	"syscall"
 
 	"github.com/orivstelq/logmantle/internal/config"
+	"github.com/orivstelq/logmantle/internal/nodehost"
 	"github.com/orivstelq/logmantle/internal/storage"
 	"github.com/spf13/cobra"
 )
 
 // Source builds use this release version by default.
-var version = "v0.1.0"
+var version = "v0.2.0"
 
 func command() *cobra.Command {
 	root := &cobra.Command{Use: "logmantle", Short: "Logmantle streaming engine", SilenceUsage: true, SilenceErrors: true}
@@ -40,9 +41,15 @@ func command() *cobra.Command {
 	group.AddCommand(validate)
 	root.AddCommand(group)
 	store := &cobra.Command{Use: "storage", Short: "Work with a node's durable log"}
+	recoveryCommands(store)
 	store.AddCommand(&cobra.Command{
 		Use: "inspect <directory>", Short: "Check a stopped node's storage without modifying it", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			owner, err := nodehost.LockDirectory(args[0])
+			if err != nil {
+				return err
+			}
+			defer owner.Close()
 			r, err := storage.Inspect(args[0], nil)
 			if err != nil {
 				return err
