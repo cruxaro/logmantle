@@ -12,7 +12,7 @@ Use Go 1.27.4 for source and release builds. An ordinary source build at the v0.
 
 ## Quick start
 
-Download the archive and SHA-256 sidecar for your platform, verify them with `shasum -a 256 -c <archive>.sha256`, and extract the archive. Run `./logmantle version` and `./logmantle config validate --file logmantle.toml` from the extracted directory. [Release downloads](https://github.com/orivstelq/logmantle/releases/tag/v0.1.0)
+Download the archive and SHA-256 sidecar for your platform, verify them with `shasum -a 256 -c <archive>.sha256`, and extract the archive. Run `./logmantle version` and `./logmantle config validate --file logmantle.toml` from the extracted directory. [Private release downloads](https://github.com/cruxaro/logmantle/releases/tag/v0.1.0)
 
 To build and try the simulator from source, run these commands.
 
